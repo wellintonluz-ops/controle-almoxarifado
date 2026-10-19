@@ -273,6 +273,24 @@
         .item-search-option.selected { background-color: var(--brand-50); }
         .item-search-option-code { font-family: 'IBM Plex Mono', monospace; font-weight: 600; color: var(--ink-900); font-size: 0.85rem; }
         .item-search-option-desc { font-size: 0.85rem; color: var(--ink-500); }
+
+        /* ---------- Lista de requisições: descrição do item encurtada ---------- */
+        .req-item-text {
+            max-width: 620px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .req-item-text.is-truncated { cursor: help; }
+        #req-item-tooltip {
+            position: fixed; z-index: 60; max-width: 460px;
+            background: #0f172a; color: #f8fafc;
+            border-radius: 0.6rem; padding: 0.65rem 0.85rem;
+            font-size: 0.82rem; line-height: 1.4;
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.35);
+            pointer-events: none; opacity: 0; transform: translateY(4px);
+            transition: opacity 0.12s ease, transform 0.12s ease;
+        }
+        #req-item-tooltip.visible { opacity: 1; transform: translateY(0); }
+        #req-item-tooltip .tt-code { display: block; font-family: 'IBM Plex Mono', monospace; font-weight: 600; color: #93c5fd; margin-bottom: 0.2rem; }
         .item-inactive { background-color: #f8fafc; opacity: 0.6; }
 
         /* ---------- Code / SKU monospace styling (signature touch) ---------- */
@@ -2601,7 +2619,58 @@
             }
         };
 
+        // ── Cartão com a descrição completa do item (lista de requisições) ──
+        // A coluna Item mostra a descrição encurtada; ao passar o mouse sobre
+        // um texto cortado, aparece um cartão com o código e a descrição inteira.
+        const reqItemTooltip = document.createElement('div');
+        reqItemTooltip.id = 'req-item-tooltip';
+        document.body.appendChild(reqItemTooltip);
+
+        function showReqItemTooltip(cell) {
+            const full = cell.dataset.full || '';
+            const match = full.match(/^\[([^\]]+)\]\s*-\s*([\s\S]*)$/);
+            reqItemTooltip.innerHTML = '';
+            if (match) {
+                const codeEl = document.createElement('span');
+                codeEl.className = 'tt-code';
+                codeEl.textContent = match[1];
+                reqItemTooltip.appendChild(codeEl);
+                reqItemTooltip.appendChild(document.createTextNode(match[2]));
+            } else {
+                reqItemTooltip.textContent = full;
+            }
+            // Posiciona logo abaixo do texto, sem sair da tela
+            const r = cell.getBoundingClientRect();
+            reqItemTooltip.style.left = '0px';
+            reqItemTooltip.style.top = '0px';
+            reqItemTooltip.classList.add('visible');
+            const tw = reqItemTooltip.offsetWidth, th = reqItemTooltip.offsetHeight;
+            let left = Math.min(r.left, window.innerWidth - tw - 12);
+            let top = r.bottom + 8;
+            if (top + th > window.innerHeight - 8) top = r.top - th - 8;
+            reqItemTooltip.style.left = Math.max(8, left) + 'px';
+            reqItemTooltip.style.top = Math.max(8, top) + 'px';
+        }
+
+        function hideReqItemTooltip() {
+            reqItemTooltip.classList.remove('visible');
+        }
+
+        requisitionsListBody.addEventListener('mouseover', (e) => {
+            const cell = e.target.closest('.req-item-text');
+            if (!cell) return;
+            const truncated = cell.scrollWidth > cell.clientWidth + 1;
+            cell.classList.toggle('is-truncated', truncated);
+            if (truncated) showReqItemTooltip(cell); else hideReqItemTooltip();
+        });
+        requisitionsListBody.addEventListener('mouseout', (e) => {
+            const cell = e.target.closest('.req-item-text');
+            if (cell && !cell.contains(e.relatedTarget)) hideReqItemTooltip();
+        });
+        window.addEventListener('scroll', hideReqItemTooltip, true);
+
         const renderRequisitions = () => {
+            hideReqItemTooltip(); // as linhas serão redesenhadas
             const statusFilter = filterStatus.value;
             const requesterFilter = normalizeText(filterRequester.value.trim());
             requisitionsListBody.innerHTML = '';
@@ -2656,7 +2725,7 @@
                         ? escapeHTML(rejectionReasonFull.length > 50 ? `${rejectionReasonFull.slice(0, 50)}...` : rejectionReasonFull)
                         : '<span class="text-gray-400 italic">Não informado</span>')
                     : '<span class="text-gray-300">-</span>';
-                return `<tr class="hover:bg-gray-50"><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${date}</td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${data.requester}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${itemDisplay}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${data.quantity}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500" title="${data.justification || ''}">${justification}</td><td class="px-6 py-4 whitespace-nowrap"><span class="status-badge status-${data.status.toLowerCase()}">${data.status}</span></td><td class="px-6 py-4 text-sm text-red-700 max-w-[220px]" title="${escapeHTML(rejectionReasonFull)}">${rejectionReasonDisplay}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${updatedAtText}</td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium"><button data-id="${id}" data-status="${data.status}" class="update-status-btn ${!isLoggedIn ? 'text-gray-400 cursor-not-allowed' : 'text-blue-600 hover:text-blue-900'}" ${!isLoggedIn ? 'disabled' : ''}>Alterar</button></td></tr>`;
+                return `<tr class="hover:bg-gray-50"><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${date}</td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${data.requester}</td><td class="px-6 py-4 text-sm text-gray-500"><div class="req-item-text" data-full="${escapeHTML(itemDisplay || '')}">${escapeHTML(itemDisplay || '')}</div></td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${data.quantity}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500" title="${data.justification || ''}">${justification}</td><td class="px-6 py-4 whitespace-nowrap"><span class="status-badge status-${data.status.toLowerCase()}">${data.status}</span></td><td class="px-6 py-4 text-sm text-red-700 max-w-[220px]" title="${escapeHTML(rejectionReasonFull)}">${rejectionReasonDisplay}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${updatedAtText}</td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium"><button data-id="${id}" data-status="${data.status}" class="update-status-btn ${!isLoggedIn ? 'text-gray-400 cursor-not-allowed' : 'text-blue-600 hover:text-blue-900'}" ${!isLoggedIn ? 'disabled' : ''}>Alterar</button></td></tr>`;
             });
             requisitionsListBody.innerHTML = rowsHtml.join('');
             document.querySelectorAll('.update-status-btn:not([disabled])').forEach(b => b.addEventListener('click', (e) => openStatusModal(e.target)));
