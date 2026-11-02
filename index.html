@@ -2656,17 +2656,23 @@
             reqItemTooltip.classList.remove('visible');
         }
 
-        requisitionsListBody.addEventListener('mouseover', (e) => {
-            const cell = e.target.closest('.req-item-text');
-            if (!cell) return;
-            const truncated = cell.scrollWidth > cell.clientWidth + 1;
-            cell.classList.toggle('is-truncated', truncated);
-            if (truncated) showReqItemTooltip(cell); else hideReqItemTooltip();
-        });
-        requisitionsListBody.addEventListener('mouseout', (e) => {
-            const cell = e.target.closest('.req-item-text');
-            if (cell && !cell.contains(e.relatedTarget)) hideReqItemTooltip();
-        });
+        // Usado na lista de Requisições e na aba Itens.
+        function attachTruncatedTextTooltip(container) {
+            if (!container) return;
+            container.addEventListener('mouseover', (e) => {
+                const cell = e.target.closest('.req-item-text');
+                if (!cell) return;
+                const truncated = cell.scrollWidth > cell.clientWidth + 1;
+                cell.classList.toggle('is-truncated', truncated);
+                if (truncated) showReqItemTooltip(cell); else hideReqItemTooltip();
+            });
+            container.addEventListener('mouseout', (e) => {
+                const cell = e.target.closest('.req-item-text');
+                if (cell && !cell.contains(e.relatedTarget)) hideReqItemTooltip();
+            });
+        }
+        attachTruncatedTextTooltip(requisitionsListBody);
+        attachTruncatedTextTooltip(itemsListBody);
         window.addEventListener('scroll', hideReqItemTooltip, true);
 
         const renderRequisitions = () => {
@@ -2765,6 +2771,7 @@
         };
 
         const renderItems = () => {
+            hideReqItemTooltip(); // as linhas serão redesenhadas
             noItemsMessage.classList.toggle('hidden', allItemsDocs.length > 0);
             
             // Detectar duplicados
@@ -2820,7 +2827,7 @@
                 const toggleText = isActive ? 'Inativar' : 'Ativar';
                 const toggleClass = isActive ? 'text-orange-600 hover:text-orange-900' : 'text-green-600 hover:text-green-900';
 
-                return `<tr class="${stockClass}"><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${itemData.code}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${itemData.description}</td><td class="px-6 py-4 whitespace-nowrap text-center text-sm text-gray-500">${safetyStock}</td><td class="px-6 py-4 whitespace-nowrap text-center text-sm font-semibold">${totalStock}</td><td class="px-6 py-4 whitespace-nowrap text-center"><span class="status-badge ${statusClass}">${statusText}</span></td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium">${isLoggedIn ? `<button data-id="${doc.id}" class="edit-item-btn text-blue-600 hover:text-blue-900 mr-4">Editar</button><button data-id="${doc.id}" data-active="${isActive}" class="toggle-item-btn ${toggleClass} mr-4">${toggleText}</button><button data-id="${doc.id}" class="delete-item-btn text-red-600 hover:text-red-900">Excluir</button>`: ''}</td></tr>`;
+                return `<tr class="${stockClass}"><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${itemData.code}</td><td class="px-6 py-4 text-sm text-gray-500"><div class="req-item-text" data-full="${escapeHTML(`[${itemData.code || ''}] - ${itemData.description || ''}`)}">${escapeHTML(itemData.description || '')}</div></td><td class="px-6 py-4 whitespace-nowrap text-center text-sm text-gray-500">${safetyStock}</td><td class="px-6 py-4 whitespace-nowrap text-center text-sm font-semibold">${totalStock}</td><td class="px-6 py-4 whitespace-nowrap text-center"><span class="status-badge ${statusClass}">${statusText}</span></td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium">${isLoggedIn ? `<button data-id="${doc.id}" class="edit-item-btn text-blue-600 hover:text-blue-900 mr-4">Editar</button><button data-id="${doc.id}" data-active="${isActive}" class="toggle-item-btn ${toggleClass} mr-4">${toggleText}</button><button data-id="${doc.id}" class="delete-item-btn text-red-600 hover:text-red-900">Excluir</button>`: ''}</td></tr>`;
             });
             itemsListBody.innerHTML = rowsHtml.join('');
             
@@ -5955,3 +5962,4 @@
     </script>
 </body>
 </html>
+
