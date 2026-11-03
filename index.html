@@ -1865,10 +1865,22 @@
 
         /**
          * Forma de armazenamento canônica para código de item:
-         * remove todos os espaços. "PUAC-IS 0K1" → "PUAC-IS0K1"
+         * remove todos os espaços e converte para MAIÚSCULAS.
+         * "puac-is 0k1" → "PUAC-IS0K1". Também é usada para COMPARAR códigos,
+         * então "temp0280" e "TEMP0280" são tratados como o mesmo item.
          */
         function storeCode(code) {
-            return (code || '').replace(/\s+/g, '');
+            return String(code ?? '').replace(/\s+/g, '').toUpperCase();
+        }
+
+        // Grafias possíveis de um código já gravado (para consultas no
+        // Firestore, que comparam texto exato). Cobre registros antigos em
+        // minúsculas até que sejam corrigidos pelo "Consolidar Duplicatas".
+        function codeVariants(code) {
+            const raw = String(code ?? '').trim();
+            const set = new Set([raw, storeCode(raw), storeCode(raw).toLowerCase()]);
+            set.delete('');
+            return [...set];
         }
 
         function matchesRequisitionSearch(data, normalizedTerm) {
@@ -2140,7 +2152,7 @@
             if (!itemDoc) return;
             const itemCode = itemDoc.data().code;
             // Agrupa por ano e mês
-            const reqs = allRequisitionsDocs.filter(doc => doc.data().status === 'Entregue' && doc.data().itemCode === itemCode && doc.data().statusUpdatedAt);
+            const reqs = allRequisitionsDocs.filter(doc => doc.data().status === 'Entregue' && storeCode(doc.data().itemCode) === storeCode(itemCode) && doc.data().statusUpdatedAt);
             const grouped = {};
             reqs.forEach(doc => {
                 const d = doc.data();
@@ -2802,7 +2814,7 @@
             const stockTotalsByCode = new Map();
             allStockLocationsDocs.forEach(loc => {
                 const locData = loc.data();
-                const code = locData.itemCode;
+                const code = storeCode(locData.itemCode);
                 if (!code) return;
                 stockTotalsByCode.set(code, (stockTotalsByCode.get(code) || 0) + (locData.quantity || 0));
             });
@@ -2810,7 +2822,7 @@
             const rowsHtml = sortedItems.map(doc => {
                 const itemData = doc.data();
                 const isActive = itemData.active !== false;
-                const totalStock = stockTotalsByCode.get(itemData.code) || 0;
+                const totalStock = stockTotalsByCode.get(storeCode(itemData.code)) || 0;
                 
                 const safetyStock = itemData.safetyStock || 0;
                 let stockClass = '';
@@ -2842,13 +2854,14 @@
 
             // Índice O(1): código → doc de item (evita find() por linha)
             const itemByCode = new Map();
-            allItemsDocs.forEach(d => itemByCode.set(d.data().code, d));
+            allItemsDocs.forEach(d => itemByCode.set(storeCode(d.data().code), d));
 
             // Totais por código em uma única passada (evita filter+reduce por linha)
             const stockTotalsByCode = new Map();
             allStockLocationsDocs.forEach(loc => {
                 const { itemCode, quantity } = loc.data();
-                if (itemCode) stockTotalsByCode.set(itemCode, (stockTotalsByCode.get(itemCode) || 0) + (quantity || 0));
+                const key = storeCode(itemCode);
+                if (key) stockTotalsByCode.set(key, (stockTotalsByCode.get(key) || 0) + (quantity || 0));
             });
 
             // Ordenar por depósito e endereço
@@ -2868,7 +2881,7 @@
 
             sortedStock.forEach(locDoc => {
                 const locData = locDoc.data();
-                const item = itemByCode.get(locData.itemCode);
+                const item = itemByCode.get(storeCode(locData.itemCode));
 
                 if (item && item.data().active === false) return;
                 if (!locData.quantity) return;
@@ -2881,7 +2894,7 @@
                 const description = itemData?.description ?? 'Item não encontrado';
                 const safetyStock = itemData?.safetyStock ?? 0;
                 const photoSrc = item ? getItemPhotoSource(itemData) : '';
-                const totalStock = stockTotalsByCode.get(locData.itemCode) || 0;
+                const totalStock = stockTotalsByCode.get(storeCode(locData.itemCode)) || 0;
 
                 let stockClass = '';
                 if (totalStock <= safetyStock) stockClass = 'bg-red-100 hover:bg-red-200';
@@ -2913,7 +2926,7 @@
                             const stockEntry = getStockEntryById(editBtn.dataset.id);
                             if (!stockEntry) return;
                             const sData = stockEntry.data();
-                            const itemDoc = itemByCode.get(sData.itemCode);
+                            const itemDoc = itemByCode.get(storeCode(sData.itemCode));
                             document.getElementById('edit-stock-loc-id').value = stockEntry.id;
                             document.getElementById('edit-stock-item-id').value = itemDoc ? itemDoc.id : '';
                             document.getElementById('edit-stock-item-code').value = sData.itemCode || '';
@@ -3212,10 +3225,12 @@
             noSpaceIds.forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
+                const forceUpper = (id === 'item-code' || id === 'edit-item-code');
                 const strip = () => {
                     const pos = el.selectionStart;
                     const before = el.value;
-                    const after = before.replace(/\s+/g, '');
+                    let after = before.replace(/\s+/g, '');
+                    if (forceUpper) after = after.toUpperCase();
                     if (before !== after) {
                         el.value = after;
                         // Reposiciona cursor descontando espaços removidos antes do cursor
@@ -3305,7 +3320,7 @@
                     const requisitionData = {
                         requester: requesterSelect.value,
                         department: departmentInput.value,
-                        itemCode: item.code,
+                        itemCode: storeCode(item.code),
                         itemDescription: item.description,
                         quantity: requestedQty,
                         justification: requisitionForm.justification.value,
@@ -3360,7 +3375,7 @@
                 const code = codeInput.value.trim().toUpperCase();
                 
                 // Verificar se o código já existe
-                const duplicateItem = allItemsDocs.find(doc => doc.data().code.toUpperCase() === code);
+                const duplicateItem = allItemsDocs.find(doc => storeCode(doc.data().code) === storeCode(code));
                 if (duplicateItem) {
                     alert(`O código "${code}" já está cadastrado! Por favor, use um código diferente.`);
                     codeInput.focus();
@@ -3391,13 +3406,13 @@
                 
                 try {
                     await addDoc(itemsCollection, { 
-                        code: codeInput.value.trim(), 
+                        code: storeCode(code), 
                         description: document.getElementById('item-description').value.trim(),
                         safetyStock: Number(document.getElementById('item-safety-stock').value) || 0,
                         active: true,
                         photoBase64: photoBase64
                     }); 
-                    logMeta('item_create', { code: codeInput.value.trim(), description: document.getElementById('item-description').value.trim() });
+                    logMeta('item_create', { code: storeCode(code), description: document.getElementById('item-description').value.trim() });
                     bumpCounter('item_create');
                     itemForm.reset();
                     document.getElementById('photo-preview').classList.add('hidden');
@@ -3440,7 +3455,7 @@
 
                 // Primeiro tenta encontrar no cache local usando canonAddr (tolerante a espaços)
                 let existingLocation = allStockLocationsDocs.find(d =>
-                    d.data().itemCode === itemData.code &&
+                    storeCode(d.data().itemCode) === storeCode(itemData.code) &&
                     canonAddr(d.data().address) === addressKey
                 ) || null;
 
@@ -3448,7 +3463,7 @@
                 if (!existingLocation) {
                     try {
                         const q = query(stockLocationsSecondaryCollection,
-                            where('itemCode', '==', itemData.code),
+                            where('itemCode', 'in', codeVariants(itemData.code)),
                             where('address', '==', address)
                         );
                         const snap = await getDocs(q);
@@ -3539,7 +3554,7 @@
                     
                     // Adicionar ou aumentar quantidade no destino (busca tolerante a espaços)
                     const existingToLocation = allStockLocationsDocs.find(doc => 
-                        doc.data().itemCode === itemData.code && 
+                        storeCode(doc.data().itemCode) === storeCode(itemData.code) && 
                         canonAddr(doc.data().address) === toAddressKey
                     );
                     
@@ -3648,7 +3663,7 @@
                     const itemsBatch = writeBatch(db);
                     const stockBatch = writeBatch(stockFirestoreDb);
                     const newCodesInBatch = new Set();
-                    const existingCodes = new Set(allItemsDocs.map(doc => doc.data().code.toUpperCase()));
+                    const existingCodes = new Set(allItemsDocs.map(doc => storeCode(doc.data().code)));
                     let skippedDuplicates = 0;
 
                     for (const row of json) {
@@ -3664,11 +3679,11 @@
                         const addressKey = Object.keys(row).find(k => k.toLowerCase() === 'endereço' || k.toLowerCase() === 'endereco');
                         const qtyKey = Object.keys(row).find(k => k.toLowerCase() === 'quantidade');
 
-                        const code = String(row[codeKey]).trim();
-                        const codeUpper = code.toUpperCase();
+                        const code = storeCode(row[codeKey]);
+                        const codeUpper = code;
                         const description = String(row[descKey]).trim();
                         const safetyStock = row[safetyStockKey] ? Number(row[safetyStockKey]) : 0;
-                        const address = row[addressKey] ? String(row[addressKey]).trim() : null;
+                        const address = row[addressKey] ? storeAddr(String(row[addressKey]).trim()) : null;
                         const quantity = row[qtyKey] ? Number(row[qtyKey]) : null;
 
                         if (!existingCodes.has(codeUpper) && !newCodesInBatch.has(codeUpper)) {
@@ -3777,7 +3792,7 @@
             const itemRef = doc(itemsCollection, itemId);
             
             const updatedData = {
-                code: document.getElementById('edit-item-code').value,
+                code: storeCode(document.getElementById('edit-item-code').value),
                 description: document.getElementById('edit-item-description').value,
                 safetyStock: Number(document.getElementById('edit-item-safety-stock').value) || 0
             };
@@ -3856,7 +3871,7 @@
         function getDeliveryLocations() {
             const source = hasFullStockData() ? allStockLocationsDocs : deliveryStockDocs;
             return source.filter(doc =>
-                doc.data().itemCode === currentDeliveryItemCode && (doc.data().quantity || 0) > 0
+                storeCode(doc.data().itemCode) === storeCode(currentDeliveryItemCode) && (doc.data().quantity || 0) > 0
             );
         }
 
@@ -3989,7 +4004,7 @@
                         return;
                     }
                     try {
-                        const snap = await getDocs(query(stockLocationsSecondaryCollection, where('itemCode', '==', itemCode)));
+                        const snap = await getDocs(query(stockLocationsSecondaryCollection, where('itemCode', 'in', codeVariants(itemCode))));
                         deliveryStockDocs = snap.docs;
                     } catch (err) {
                         console.error('Falha ao consultar estoque do item para entrega:', err);
@@ -5076,7 +5091,8 @@
                 if (!confirm(
                     'Isso irá:\n' +
                     '1. Remover espaços de todos os códigos e endereços (ex: "ALM. EXT" → "ALM.EXT")\n' +
-                    '2. Somar e consolidar registros duplicados (mesmo item + mesmo endereço)\n\n' +
+                    '2. Deixar todos os códigos em MAIÚSCULAS, no estoque e no cadastro de itens (ex: "temp0280" → "TEMP0280")\n' +
+                    '3. Somar e consolidar registros duplicados (mesmo item + mesmo endereço)\n\n' +
                     'Deseja continuar?'
                 )) return;
 
@@ -5127,9 +5143,20 @@
                         }
                     }
 
-                    if (ops.length === 0) {
+                    // ── Cadastro de itens (projeto 1): códigos em maiúsculas/sem espaços ─
+                    const itemOps = allItemsDocs
+                        .filter(d => (d.data().code || '') !== storeCode(d.data().code))
+                        .map(d => ({ ref: doc(itemsCollection, d.id), code: storeCode(d.data().code) }));
+
+                    if (ops.length === 0 && itemOps.length === 0) {
                         alert('Tudo já está normalizado e sem duplicatas!');
                         return;
+                    }
+
+                    for (let i = 0; i < itemOps.length; i += 450) {
+                        const batch = writeBatch(db);
+                        itemOps.slice(i, i + 450).forEach(op => batch.update(op.ref, { code: op.code }));
+                        await batch.commit();
                     }
 
                     // ── Comita em lotes de 450 para respeitar limite do Firestore ─
@@ -5150,7 +5177,8 @@
 
                     const parts = [];
                     if (mergedGroups > 0) parts.push(`${mergedGroups} grupo(s) de duplicatas consolidados`);
-                    if (normalizedOnly > 0) parts.push(`${normalizedOnly} registro(s) com código/endereço normalizado`);
+                    if (normalizedOnly > 0) parts.push(`${normalizedOnly} registro(s) de estoque com código/endereço normalizado`);
+                    if (itemOps.length > 0) parts.push(`${itemOps.length} item(ns) do cadastro com código passado para maiúsculas`);
                     alert('Concluído!\n' + parts.join('\n'));
 
                 } catch (err) {
@@ -5241,7 +5269,7 @@
             try {
                 const itemData = JSON.parse(transferItemSelect.value);
                 const locations = allStockLocationsDocs.filter(doc =>
-                    doc.data().itemCode === itemData.code && doc.data().quantity > 0
+                    storeCode(doc.data().itemCode) === storeCode(itemData.code) && doc.data().quantity > 0
                 );
 
                 if (locations.length === 0) {
@@ -5286,7 +5314,7 @@
 
             try {
                 const itemData = JSON.parse(stockOutItemSelect.value);
-                const locations = allStockLocationsDocs.filter(doc => doc.data().itemCode === itemData.code && doc.data().quantity > 0);
+                const locations = allStockLocationsDocs.filter(doc => storeCode(doc.data().itemCode) === storeCode(itemData.code) && doc.data().quantity > 0);
 
                 if (locations.length === 0) {
                     stockOutAddress.innerHTML = '<option value="">Sem estoque disponível</option>';
@@ -5646,7 +5674,7 @@
                 }
             }, SELECTED_ITEM_STOCK_TIMEOUT_MS);
 
-            const q = query(stockLocationsSecondaryCollection, where('itemCode', '==', code));
+            const q = query(stockLocationsSecondaryCollection, where('itemCode', 'in', codeVariants(code)));
             selectedItemStockUnsub = onSnapshot(q, { includeMetadataChanges: true }, s => {
                 if (selectedItemStockCode !== code) return;
                 selectedItemStockDocs = s.docs;
@@ -5692,7 +5720,7 @@
                 : (selectedItemStockCode === code ? selectedItemStockDocs : []);
             return source.reduce((sum, loc) => {
                 const d = loc.data();
-                return canonAddr(d.address || '') !== '' && d.itemCode === code
+                return canonAddr(d.address || '') !== '' && storeCode(d.itemCode) === storeCode(code)
                     ? sum + (d.quantity || 0)
                     : sum;
             }, 0);
@@ -5852,7 +5880,7 @@
                 
                 // Calcular estoque total
                 const totalStock = allStockLocationsDocs
-                    .filter(stockDoc => stockDoc.data().itemCode === data.code)
+                    .filter(stockDoc => storeCode(stockDoc.data().itemCode) === storeCode(data.code))
                     .reduce((sum, stockDoc) => sum + (stockDoc.data().quantity || 0), 0);
                 
                 const photoSrc = getItemPhotoSource(data) || 'https://via.placeholder.com/300x200?text=Sem+Foto';
