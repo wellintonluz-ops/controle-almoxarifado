@@ -280,6 +280,15 @@
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
         .req-item-text.is-truncated { cursor: help; }
+
+        /* Lista de requisições: a tabela inteira cabe na tela, sem rolar para o
+           lado. Item, Justificativa e Motivo encolhem conforme a largura da tela
+           (o texto completo aparece no cartão ao passar o mouse). */
+        #requisitions-table th, #requisitions-table td { padding-left: 0.75rem; padding-right: 0.75rem; }
+        #requisitions-table .req-item-text { max-width: clamp(150px, 21vw, 440px); }
+        #requisitions-table .req-just-text { max-width: clamp(90px, 11vw, 240px); }
+        #requisitions-table .req-reason-text { max-width: clamp(80px, 8vw, 200px); }
+        #requisitions-table td.req-date { white-space: normal; min-width: 84px; line-height: 1.35; }
         #req-item-tooltip {
             position: fixed; z-index: 60; max-width: 460px;
             background: #0f172a; color: #f8fafc;
@@ -557,7 +566,7 @@
                     <span id="req-history-text">Exibindo requisições pendentes e as movimentadas nos últimos 7 dias.</span>
                     <button type="button" id="req-history-btn" class="font-semibold text-blue-700 hover:text-blue-900 border border-blue-300 hover:bg-blue-50 rounded-md px-2.5 py-1">Carregar histórico completo</button>
                 </div>
-                <div class="overflow-x-auto"><table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Data</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Solicitante</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Qtd.</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Justificativa</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Motivo da Rejeição</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Última Atualização</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ações</th></tr></thead><tbody id="requisitions-list" class="bg-white divide-y divide-gray-200"></tbody></table><p id="no-requisitions" class="text-center text-gray-500 py-8 hidden">Nenhuma requisição encontrada.</p></div>
+                <div class="overflow-x-auto"><table id="requisitions-table" class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Data</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Solicitante</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Qtd.</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Justificativa</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Motivo da Rejeição</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Última Atualização</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ações</th></tr></thead><tbody id="requisitions-list" class="bg-white divide-y divide-gray-200"></tbody></table><p id="no-requisitions" class="text-center text-gray-500 py-8 hidden">Nenhuma requisição encontrada.</p></div>
                 <div id="requisitions-pagination" class="flex justify-between items-center mt-4 hidden">
                     <button id="prev-page" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed" disabled>Anterior</button>
                     <span id="page-info" class="text-sm text-gray-600">Página 1</span>
@@ -852,7 +861,7 @@
                 <h2 class="text-xl font-semibold mb-4">Cadastrar Novo Item</h2>
                 <div class="border-t border-b border-gray-200 py-6 my-6">
                      <h3 class="text-lg font-medium text-gray-800 mb-2">Importar em Lote (Excel)</h3>
-                     <p class="text-sm text-gray-500 mb-4">Selecione um arquivo .xlsx/.xls com as colunas "Código", "Descrição", "Estoque de Segurança", "Endereço" e "Quantidade".</p>
+                     <p class="text-sm text-gray-500 mb-4">Selecione um arquivo .xlsx/.xls com as colunas "Código", "Descrição", "Estoque de Segurança", "Endereço" e "Quantidade". Opcional: coluna "Estoque Controlado" com Sim/Não (em branco = Sim).</p>
                      <div class="flex items-center space-x-4"><input type="file" id="excel-file-input" accept=".xlsx, .xls" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" /><button id="import-excel-btn" class="btn-secondary font-semibold py-2 px-4 rounded-md shadow-sm whitespace-nowrap" disabled>Importar</button></div>
                      <p id="import-feedback" class="text-sm mt-2"></p>
                 </div>
@@ -861,6 +870,13 @@
                     <div class="md:col-span-1"><label for="item-code" class="block text-sm font-medium text-gray-700">Código</label><input type="text" id="item-code" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"></div>
                     <div class="md:col-span-2"><label for="item-description" class="block text-sm font-medium text-gray-700">Descrição</label><input type="text" id="item-description" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"></div>
                     <div class="md:col-span-1"><label for="item-safety-stock" class="block text-sm font-medium text-gray-700">Estoque Seg.</label><input type="number" id="item-safety-stock" min="0" value="0" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"></div>
+                    <div class="md:col-span-4">
+                        <label class="inline-flex items-start gap-2 cursor-pointer select-none">
+                            <input type="checkbox" id="item-controlled-stock" checked class="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                            <span class="text-sm text-gray-700"><span class="font-medium">Estoque controlado</span>
+                                <span class="block text-xs text-gray-500">Desmarque para itens que não ficam em estoque fixo: quando o saldo zerar, o item é inativado automaticamente.</span></span>
+                        </label>
+                    </div>
                     <div class="md:col-span-4">
                         <label for="item-photo" class="block text-sm font-medium text-gray-700">Foto do Produto (Opcional)</label>
                         <input type="file" id="item-photo" accept="image/*" class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
@@ -1033,6 +1049,13 @@
                 <div class="mb-4">
                     <label for="edit-item-safety-stock" class="block text-sm font-medium text-gray-700">Estoque de Segurança</label>
                     <input type="number" id="edit-item-safety-stock" min="0" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                </div>
+                <div class="mb-4">
+                    <label class="inline-flex items-start gap-2 cursor-pointer select-none">
+                        <input type="checkbox" id="edit-item-controlled-stock" class="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                        <span class="text-sm text-gray-700"><span class="font-medium">Estoque controlado</span>
+                            <span class="block text-xs text-gray-500">Desmarcado: quando o saldo zerar, o item é inativado automaticamente.</span></span>
+                    </label>
                 </div>
                 <div class="mb-4">
                     <label for="edit-item-photo" class="block text-sm font-medium text-gray-700">Foto do Produto (Opcional)</label>
@@ -1876,6 +1899,33 @@
         // Grafias possíveis de um código já gravado (para consultas no
         // Firestore, que comparam texto exato). Cobre registros antigos em
         // minúsculas até que sejam corrigidos pelo "Consolidar Duplicatas".
+        // ── Estoque controlado ──────────────────────────────────────────────
+        // Itens com "Estoque controlado" desmarcado são inativados
+        // automaticamente quando o saldo total chega a zero. Itens antigos,
+        // sem esse campo, contam como controlados (nada muda para eles).
+        function isControlledItem(itemData) {
+            return itemData?.controlledStock !== false;
+        }
+
+        async function autoInactivateIfDepleted(itemCode, knownUncontrolled = false) {
+            try {
+                const code = storeCode(itemCode);
+                if (!code || !stockLocationsSecondaryCollection || !itemsCollection) return;
+                const itemDoc = allItemsDocs.find(d => storeCode(d.data().code) === code);
+                if (!itemDoc) return;
+                const data = itemDoc.data();
+                if ((!knownUncontrolled && isControlledItem(data)) || data.active === false) return;
+                // Confere o saldo no servidor (só os endereços deste item)
+                const snap = await getDocs(query(stockLocationsSecondaryCollection, where('itemCode', 'in', codeVariants(code))));
+                const total = snap.docs.reduce((sum, d) => sum + (Number(d.data().quantity) || 0), 0);
+                if (total > 0) return;
+                await updateDoc(doc(itemsCollection, itemDoc.id), { active: false, autoInactivatedAt: serverTimestamp() });
+                logMeta('item_auto_inactivate', { itemId: itemDoc.id, code });
+            } catch (err) {
+                console.warn('Falha ao verificar inativação automática do item:', err);
+            }
+        }
+
         function codeVariants(code) {
             const raw = String(code ?? '').trim();
             const set = new Set([raw, storeCode(raw), storeCode(raw).toLowerCase()]);
@@ -2736,14 +2786,14 @@
                 const date = createdDate ? createdDate.toLocaleString('pt-BR') : 'N/A';
                 const updatedAtText = updatedDate ? updatedDate.toLocaleString('pt-BR') : '-';
                 const itemDisplay = data.itemCode ? `[${data.itemCode}] - ${data.itemDescription}` : data.item;
-                const justification = data.justification ? (data.justification.length > 50 ? `${data.justification.slice(0, 50)}...` : data.justification) : '-';
+                const justificationFull = data.justification || '';
                 const rejectionReasonFull = data.rejectionReason || '';
                 const rejectionReasonDisplay = data.status === 'Rejeitado'
                     ? (rejectionReasonFull
-                        ? escapeHTML(rejectionReasonFull.length > 50 ? `${rejectionReasonFull.slice(0, 50)}...` : rejectionReasonFull)
+                        ? `<div class="req-item-text req-reason-text" data-full="${escapeHTML(rejectionReasonFull)}">${escapeHTML(rejectionReasonFull)}</div>`
                         : '<span class="text-gray-400 italic">Não informado</span>')
                     : '<span class="text-gray-300">-</span>';
-                return `<tr class="hover:bg-gray-50"><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${date}</td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${data.requester}</td><td class="px-6 py-4 text-sm text-gray-500"><div class="req-item-text" data-full="${escapeHTML(itemDisplay || '')}">${escapeHTML(itemDisplay || '')}</div></td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${data.quantity}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500" title="${data.justification || ''}">${justification}</td><td class="px-6 py-4 whitespace-nowrap"><span class="status-badge status-${data.status.toLowerCase()}">${data.status}</span></td><td class="px-6 py-4 text-sm text-red-700 max-w-[220px]" title="${escapeHTML(rejectionReasonFull)}">${rejectionReasonDisplay}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${updatedAtText}</td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium"><button data-id="${id}" data-status="${data.status}" class="update-status-btn ${!isLoggedIn ? 'text-gray-400 cursor-not-allowed' : 'text-blue-600 hover:text-blue-900'}" ${!isLoggedIn ? 'disabled' : ''}>Alterar</button></td></tr>`;
+                return `<tr class="hover:bg-gray-50"><td class="req-date px-6 py-4 text-sm text-gray-500">${date}</td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${data.requester}</td><td class="px-6 py-4 text-sm text-gray-500"><div class="req-item-text" data-full="${escapeHTML(itemDisplay || '')}">${escapeHTML(itemDisplay || '')}</div></td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${data.quantity}</td><td class="px-6 py-4 text-sm text-gray-500">${justificationFull ? `<div class="req-item-text req-just-text" data-full="${escapeHTML(justificationFull)}">${escapeHTML(justificationFull)}</div>` : '-'}</td><td class="px-6 py-4 whitespace-nowrap"><span class="status-badge status-${data.status.toLowerCase()}">${data.status}</span></td><td class="px-6 py-4 text-sm text-red-700">${rejectionReasonDisplay}</td><td class="req-date px-6 py-4 text-sm text-gray-500">${updatedAtText}</td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium"><button data-id="${id}" data-status="${data.status}" class="update-status-btn ${!isLoggedIn ? 'text-gray-400 cursor-not-allowed' : 'text-blue-600 hover:text-blue-900'}" ${!isLoggedIn ? 'disabled' : ''}>Alterar</button></td></tr>`;
             });
             requisitionsListBody.innerHTML = rowsHtml.join('');
             document.querySelectorAll('.update-status-btn:not([disabled])').forEach(b => b.addEventListener('click', (e) => openStatusModal(e.target)));
@@ -2839,7 +2889,7 @@
                 const toggleText = isActive ? 'Inativar' : 'Ativar';
                 const toggleClass = isActive ? 'text-orange-600 hover:text-orange-900' : 'text-green-600 hover:text-green-900';
 
-                return `<tr class="${stockClass}"><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${itemData.code}</td><td class="px-6 py-4 text-sm text-gray-500"><div class="req-item-text" data-full="${escapeHTML(`[${itemData.code || ''}] - ${itemData.description || ''}`)}">${escapeHTML(itemData.description || '')}</div></td><td class="px-6 py-4 whitespace-nowrap text-center text-sm text-gray-500">${safetyStock}</td><td class="px-6 py-4 whitespace-nowrap text-center text-sm font-semibold">${totalStock}</td><td class="px-6 py-4 whitespace-nowrap text-center"><span class="status-badge ${statusClass}">${statusText}</span></td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium">${isLoggedIn ? `<button data-id="${doc.id}" class="edit-item-btn text-blue-600 hover:text-blue-900 mr-4">Editar</button><button data-id="${doc.id}" data-active="${isActive}" class="toggle-item-btn ${toggleClass} mr-4">${toggleText}</button><button data-id="${doc.id}" class="delete-item-btn text-red-600 hover:text-red-900">Excluir</button>`: ''}</td></tr>`;
+                return `<tr class="${stockClass}"><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${itemData.code}</td><td class="px-6 py-4 text-sm text-gray-500"><div class="req-item-text" data-full="${escapeHTML(`[${itemData.code || ''}] - ${itemData.description || ''}`)}">${escapeHTML(itemData.description || '')}</div></td><td class="px-6 py-4 whitespace-nowrap text-center text-sm text-gray-500">${safetyStock}</td><td class="px-6 py-4 whitespace-nowrap text-center text-sm font-semibold">${totalStock}</td><td class="px-6 py-4 whitespace-nowrap text-center"><span class="status-badge ${statusClass}">${statusText}</span>${isControlledItem(itemData) ? '' : '<div class="text-[10px] uppercase tracking-wide text-gray-400 mt-1" title="Estoque não controlado: inativa sozinho quando o saldo zera">não controlado</div>'}</td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium">${isLoggedIn ? `<button data-id="${doc.id}" class="edit-item-btn text-blue-600 hover:text-blue-900 mr-4">Editar</button><button data-id="${doc.id}" data-active="${isActive}" class="toggle-item-btn ${toggleClass} mr-4">${toggleText}</button><button data-id="${doc.id}" class="delete-item-btn text-red-600 hover:text-red-900">Excluir</button>`: ''}</td></tr>`;
             });
             itemsListBody.innerHTML = rowsHtml.join('');
             
@@ -2950,6 +3000,7 @@
                                 const stockEntry = getStockEntryById(delBtn.dataset.id);
                                 if (!stockEntry) { alert('Registro de estoque não encontrado.'); return; }
                                 await deleteDoc(getStockDocRef(stockEntry));
+                                autoInactivateIfDepleted(stockEntry.data().itemCode);
                             }
                         });
                     }
@@ -3409,6 +3460,7 @@
                         code: storeCode(code), 
                         description: document.getElementById('item-description').value.trim(),
                         safetyStock: Number(document.getElementById('item-safety-stock').value) || 0,
+                        controlledStock: document.getElementById('item-controlled-stock').checked,
                         active: true,
                         photoBase64: photoBase64
                     }); 
@@ -3624,6 +3676,7 @@
                         quantity: quantityToOut
                     });
                     bumpCounter('stock_out');
+                    autoInactivateIfDepleted(locDoc.data().itemCode);
                     alert('Baixa registrada com sucesso.');
                     stockOutForm.reset();
                     stockOutAddress.innerHTML = '<option value="">Selecione o endereço...</option>';
@@ -3678,6 +3731,7 @@
                         const safetyStockKey = Object.keys(row).find(k => k.toLowerCase().replace(/\s+/g, '') === 'estoquedesegurança' || k.toLowerCase().replace(/\s+/g, '') === 'estoqueseg.');
                         const addressKey = Object.keys(row).find(k => k.toLowerCase() === 'endereço' || k.toLowerCase() === 'endereco');
                         const qtyKey = Object.keys(row).find(k => k.toLowerCase() === 'quantidade');
+                        const controlledKey = Object.keys(row).find(k => normalizeText(k).replace(/\s+/g, '') === 'estoquecontrolado');
 
                         const code = storeCode(row[codeKey]);
                         const codeUpper = code;
@@ -3688,7 +3742,9 @@
 
                         if (!existingCodes.has(codeUpper) && !newCodesInBatch.has(codeUpper)) {
                             const newItemRef = doc(itemsCollection);
-                            itemsBatch.set(newItemRef, { code, description, safetyStock, active: true });
+                            const controlledRaw = controlledKey ? normalizeText(String(row[controlledKey] ?? '')).trim() : '';
+                            const controlledStock = !['nao', 'n', 'false', '0', 'no'].includes(controlledRaw);
+                            itemsBatch.set(newItemRef, { code, description, safetyStock, controlledStock, active: true });
                             newCodesInBatch.add(codeUpper);
                         } else {
                             skippedDuplicates++;
@@ -3766,6 +3822,7 @@
                 document.getElementById('edit-item-code').value = itemData.code;
                 document.getElementById('edit-item-description').value = itemData.description;
                 document.getElementById('edit-item-safety-stock').value = itemData.safetyStock || 0;
+                document.getElementById('edit-item-controlled-stock').checked = isControlledItem(itemData);
                 
                 // Resetar flags e inputs
                 shouldRemoveEditPhoto = false;
@@ -3794,7 +3851,8 @@
             const updatedData = {
                 code: storeCode(document.getElementById('edit-item-code').value),
                 description: document.getElementById('edit-item-description').value,
-                safetyStock: Number(document.getElementById('edit-item-safety-stock').value) || 0
+                safetyStock: Number(document.getElementById('edit-item-safety-stock').value) || 0,
+                controlledStock: document.getElementById('edit-item-controlled-stock').checked
             };
             
             // Se marcou para remover foto
@@ -3829,6 +3887,8 @@
                 await updateDoc(itemRef, updatedData);
                 logMeta('item_update', { itemId, fields: Object.keys(updatedData) });
                 bumpCounter('item_update');
+                // Se passou a ser "não controlado" e já está sem saldo, inativa agora
+                if (updatedData.controlledStock === false) autoInactivateIfDepleted(updatedData.code, true);
                 editItemModal.classList.add('hidden');
                 shouldRemoveEditPhoto = false;
             } catch (error) {
@@ -4099,6 +4159,7 @@
 
         async function confirmDeliveryFromLocation() {
             const reqId = modalLocationReqId.value;
+            const deliveredItemCode = currentDeliveryItemCode;
 
             // Recalcula a alocação final a partir da seleção atual (mesma lógica do render)
             const locations = getDeliveryLocations();
@@ -4179,6 +4240,7 @@
                     status: 'Entregue'
                 });
                 bumpCounter('requisition_delivery');
+                autoInactivateIfDepleted(deliveredItemCode);
 
                 deliverySelectionOrder = [];
                 locationSelectModal.classList.add('hidden');
@@ -4592,6 +4654,7 @@
                 const stockEntry = getStockEntryById(locId);
                 if (stockEntry) {
                     await updateDoc(getStockDocRef(stockEntry), { address: newAddr, quantity: newQty });
+                    if (newQty === 0) autoInactivateIfDepleted(stockEntry.data().itemCode);
                 }
                 if (itemId) {
                     await updateDoc(doc(itemsCollection, itemId), { safetyStock: newSafety });
