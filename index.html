@@ -991,6 +991,7 @@
                                 <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Prioridade</th>
                                 <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Linha na planilha</th>
                                 <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Situação</th>
+                                <th id="purchase-history-actions-th" class="hidden px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Excluir</th>
                             </tr></thead>
                             <tbody id="purchase-history-list" class="bg-white divide-y divide-gray-200"></tbody>
                         </table>
@@ -2016,6 +2017,11 @@
         let purchaseCurrentItemId = null;
         let purchaseSubtab = 'suggestions';
         const purchasePendingClosing = new Set(); // evita gravar o fechamento duas vezes
+        // Só esta conta Google vê o botão de excluir solicitações do histórico
+        const PURCHASE_HISTORY_OWNER_EMAIL = 'wellinton.luz@grupotbx.com.br';
+        function canDeletePurchaseHistory() {
+            return (auth?.currentUser?.email || '').toLowerCase() === PURCHASE_HISTORY_OWNER_EMAIL;
+        }
 
         function normalizeUnit(value) {
             const u = String(value ?? '').trim().toUpperCase();
@@ -2070,8 +2076,8 @@
 
         function formatLastPurchaseRequest(req) {
             if (!req) return '<span class="text-gray-300">-</span>';
-            const dt = req.at && typeof req.at.toDate === 'function' ? req.at.toDate() : null;
-            const when = dt ? dt.toLocaleDateString('pt-BR') : '';
+            const dt = req.at ? (typeof req.at.toDate === 'function' ? req.at.toDate() : new Date(req.at)) : null;
+            const when = dt && !isNaN(dt) ? dt.toLocaleDateString('pt-BR') : '';
             return `<div class="text-xs leading-snug"><div class="font-medium text-gray-700">${escapeHTML(when)}${req.by ? ' · ' + escapeHTML(req.by) : ''}</div><div class="text-gray-500">${escapeHTML(String(req.qty ?? ''))} ${escapeHTML(req.unit || '')} · ${escapeHTML(req.priority || '')}</div></div>`;
         }
 
@@ -2087,12 +2093,47 @@
                         itemId: docItem.id, code: data.code || '', description: data.description || '',
                         at: dt, by: h.by || '', qty: h.qty, unit: h.unit || data.unit || 'UN', priority: h.priority || '',
                         sheetRow: h.sheetRow || null,
-                        pending: data.purchasePending === true && idx === hist.length - 1
+                        histIndex: Array.isArray(data.purchaseHistory) && data.purchaseHistory.length ? idx : -1,
+                        atMs: dt ? dt.getTime() : null,
+                        pending: data.purchasePending === true && idx === hist.length - 1,
+                        inactive: data.active === false
                     });
                 });
             });
             entries.sort((a, b) => (b.at ? b.at.getTime() : 0) - (a.at ? a.at.getTime() : 0));
             return entries;
+        }
+
+        // Exclui uma solicitação do histórico do item. Se era a mais recente,
+        // a "última solicitação" passa a ser a anterior (ou fica vazia) e, se
+        // estava aguardando reposição, o item volta a poder aparecer em Sugestões.
+        // A linha já gravada na planilha COMPRAS não é alterada.
+        async function deletePurchaseHistoryEntry(itemId, histIndex, atMs) {
+            if (!canDeletePurchaseHistory()) return;
+            const itemDoc = allItemsDocs.find(d => d.id === itemId);
+            if (!itemDoc) { alert('Item não encontrado.'); return; }
+            const data = itemDoc.data();
+            const hist = Array.isArray(data.purchaseHistory) ? [...data.purchaseHistory] : [];
+            const update = {};
+            if (histIndex >= 0) {
+                const entry = hist[histIndex];
+                const entryAt = entry && entry.at ? (typeof entry.at.toDate === 'function' ? entry.at.toDate() : new Date(entry.at)).getTime() : null;
+                if (!entry || (atMs && entryAt !== atMs)) { alert('O histórico deste item mudou. Atualize a página e tente novamente.'); return; }
+                const wasLatest = histIndex === hist.length - 1;
+                hist.splice(histIndex, 1);
+                update.purchaseHistory = hist;
+                if (wasLatest) {
+                    const prev = hist[hist.length - 1];
+                    update.lastPurchaseRequest = prev ? { ...prev } : null;
+                    if (data.purchasePending === true) update.purchasePending = false;
+                }
+            } else {
+                // Registro antigo, só com "última solicitação"
+                update.lastPurchaseRequest = null;
+                if (data.purchasePending === true) update.purchasePending = false;
+            }
+            await updateDoc(doc(itemsCollection, itemId), update);
+            logMeta('purchase_history_delete', { itemId, code: storeCode(data.code), histIndex, by: auth?.currentUser?.email || '' });
         }
 
         function setPurchaseSubtab(tab) {
@@ -2111,6 +2152,8 @@
 
         function renderPurchaseHistory(term, prioFilter) {
             const body = document.getElementById('purchase-history-list');
+            const canDelete = canDeletePurchaseHistory();
+            document.getElementById('purchase-history-actions-th')?.classList.toggle('hidden', !canDelete);
             const emptyEl = document.getElementById('no-purchase-history');
             const all = getPurchaseHistory();
             document.getElementById('purchase-count-history').textContent = `(${all.length})`;
@@ -2127,9 +2170,12 @@
                     <td class="px-3 py-3 text-center text-sm text-gray-600">${escapeHTML(h.unit)}</td>
                     <td class="px-3 py-3 text-center">${h.priority ? purchasePriorityBadge(h.priority) : '-'}</td>
                     <td class="px-3 py-3 text-center text-sm text-gray-600">${h.sheetRow ?? '-'}</td>
-                    <td class="px-3 py-3 text-sm">${h.pending
+                    <td class="px-3 py-3 text-sm">${h.inactive && h.pending
+                        ? '<span class="text-gray-500">Encerrada</span><div class="text-[10px] uppercase tracking-wide text-gray-400 mt-1">item inativo</div>'
+                        : h.pending
                         ? `<span class="text-amber-700 font-medium">Aguardando reposição</span><button type="button" data-id="${h.itemId}" class="purchase-reopen-btn block mt-1 text-xs text-blue-600 hover:text-blue-800 underline">Voltar para sugestões</button>`
-                        : '<span class="text-gray-500">Encerrada</span>'}</td>
+                        : `<span class="text-gray-500">Encerrada</span>${h.inactive ? '<div class="text-[10px] uppercase tracking-wide text-gray-400 mt-1">item inativo</div>' : ''}`}</td>
+                    ${canDelete ? `<td class="px-3 py-3 text-center"><button type="button" class="purchase-history-delete-btn text-xs text-red-600 hover:text-red-800 border border-red-200 rounded px-2 py-1 hover:bg-red-50" data-id="${h.itemId}" data-idx="${h.histIndex}" data-at="${h.atMs ?? ''}">Excluir</button></td>` : ''}
                 </tr>`).join('');
         }
 
@@ -2278,7 +2324,7 @@
                 const snap = await getDocs(query(stockLocationsSecondaryCollection, where('itemCode', 'in', codeVariants(code))));
                 const total = snap.docs.reduce((sum, d) => sum + (Number(d.data().quantity) || 0), 0);
                 if (total > 0) return;
-                await updateDoc(doc(itemsCollection, itemDoc.id), { active: false, autoInactivatedAt: serverTimestamp() });
+                await updateDoc(doc(itemsCollection, itemDoc.id), { active: false, autoInactivatedAt: serverTimestamp(), ...(itemDoc.data().purchasePending === true ? { purchasePending: false } : {}) });
                 logMeta('item_auto_inactivate', { itemId: itemDoc.id, code });
             } catch (err) {
                 console.warn('Falha ao verificar inativação automática do item:', err);
@@ -4289,7 +4335,7 @@
             
             try {
                 const itemRef = doc(itemsCollection, itemId);
-                await updateDoc(itemRef, { active: newActiveState });
+                await updateDoc(itemRef, newActiveState ? { active: true } : { active: false, purchasePending: false }); // inativado: sai das Sugestões de Compra e a solicitação em aberto fica encerrada no Histórico
                 logMeta('item_toggle_active', { itemId, active: newActiveState });
                 bumpCounter('item_toggle_active');
             } catch (error) {
@@ -4997,6 +5043,15 @@
         document.querySelectorAll('.purchase-subtab').forEach(btn => btn.addEventListener('click', () => setPurchaseSubtab(btn.dataset.subtab)));
         attachTruncatedTextTooltip(document.getElementById('purchase-history-list'));
         document.getElementById('purchase-history-list')?.addEventListener('click', async (e) => {
+            const delBtn = e.target.closest('.purchase-history-delete-btn');
+            if (delBtn) {
+                if (!canDeletePurchaseHistory()) return;
+                if (!confirm('Excluir esta solicitação do histórico?\n\nEla deixa de aparecer no Histórico e na coluna "Última solicitação". Esta ação não pode ser desfeita. A linha na planilha COMPRAS não é alterada.')) return;
+                delBtn.disabled = true;
+                try { await deletePurchaseHistoryEntry(delBtn.dataset.id, Number(delBtn.dataset.idx), Number(delBtn.dataset.at) || null); }
+                catch (err) { alert('Não foi possível excluir: ' + err.message); delBtn.disabled = false; }
+                return;
+            }
             const btn = e.target.closest('.purchase-reopen-btn');
             if (!btn || !isLoggedIn) return;
             if (!confirm('Voltar este item para a lista de sugestões? A solicitação continua registrada no histórico.')) return;
