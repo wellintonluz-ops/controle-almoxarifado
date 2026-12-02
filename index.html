@@ -952,6 +952,11 @@
                         <div><label for="purchase-priority-filter" class="block text-sm font-medium text-gray-700">Prioridade</label><select id="purchase-priority-filter" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"><option value="">Todas</option><option value="URGENTE">URGENTE</option><option value="MEDIO">MEDIO</option><option value="NORMAL">NORMAL</option></select></div>
                     </div>
                 </div>
+                <div class="flex gap-1 border-b border-gray-200 mb-4">
+                    <button type="button" id="purchase-subtab-suggestions" data-subtab="suggestions" class="purchase-subtab px-4 py-2 text-sm font-medium border-b-2 -mb-px border-blue-600 text-blue-700">Sugestões <span id="purchase-count-suggestions" class="ml-1 text-xs text-gray-500"></span></button>
+                    <button type="button" id="purchase-subtab-history" data-subtab="history" class="purchase-subtab px-4 py-2 text-sm font-medium border-b-2 -mb-px border-transparent text-gray-500 hover:text-gray-700">Histórico de solicitações <span id="purchase-count-history" class="ml-1 text-xs text-gray-500"></span></button>
+                </div>
+                <div id="purchase-panel-suggestions">
                 <div id="purchase-summary" class="flex flex-wrap gap-2 mb-4 text-xs"></div>
                 <p id="loading-purchase" class="hidden text-sm text-gray-500 py-6 text-center">Carregando estoque...</p>
                 <div class="overflow-x-auto">
@@ -970,6 +975,27 @@
                         <tbody id="purchase-list" class="bg-white divide-y divide-gray-200"></tbody>
                     </table>
                     <p id="no-purchase" class="hidden text-center text-gray-500 py-8">Nenhum item precisa de compra no momento.</p>
+                </div>
+                </div>
+                <div id="purchase-panel-history" class="hidden">
+                    <p class="text-sm text-gray-500 mb-3">Solicitações já enviadas para a planilha COMPRAS. O item fica <b>aguardando reposição</b> até o estoque voltar acima de 150% do estoque de segurança; depois disso, volta a aparecer em Sugestões quando precisar de nova compra.</p>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50"><tr>
+                                <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Data</th>
+                                <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Solicitante</th>
+                                <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Código</th>
+                                <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Descrição</th>
+                                <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Qtd.</th>
+                                <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Un.</th>
+                                <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Prioridade</th>
+                                <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Linha na planilha</th>
+                                <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Situação</th>
+                            </tr></thead>
+                            <tbody id="purchase-history-list" class="bg-white divide-y divide-gray-200"></tbody>
+                        </table>
+                        <p id="no-purchase-history" class="hidden text-center text-gray-500 py-8">Nenhuma solicitação de compra enviada ainda.</p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1988,6 +2014,8 @@
         const PURCHASE_TOKEN = 'ft7gbLzyaX3sjgL2jn-vYWxBImuZBZjU';
         const PURCHASE_PRIORITY_ORDER = { URGENTE: 0, MEDIO: 1, NORMAL: 2 };
         let purchaseCurrentItemId = null;
+        let purchaseSubtab = 'suggestions';
+        const purchasePendingClosing = new Set(); // evita gravar o fechamento duas vezes
 
         function normalizeUnit(value) {
             const u = String(value ?? '').trim().toUpperCase();
@@ -2023,7 +2051,17 @@
                 if (data.active === false) return;
                 const safety = Number(data.safetyStock) || 0;
                 const stock = totals.get(storeCode(data.code)) || 0;
-                if (!isPurchaseCandidate(stock, safety)) return;
+                if (!isPurchaseCandidate(stock, safety)) {
+                    // Já solicitado e o estoque voltou acima de 150% → encerra a
+                    // solicitação; numa próxima queda o item volta às sugestões.
+                    if (data.purchasePending === true && isLoggedIn && hasFullStockData() && !purchasePendingClosing.has(docItem.id)) {
+                        purchasePendingClosing.add(docItem.id);
+                        updateDoc(doc(itemsCollection, docItem.id), { purchasePending: false })
+                            .catch(err => { purchasePendingClosing.delete(docItem.id); console.warn('Não foi possível encerrar a solicitação do item:', err); });
+                    }
+                    return;
+                }
+                if (data.purchasePending === true) return; // já solicitado → está no Histórico
                 list.push({ id: docItem.id, data, stock, safety, pct: Math.round(stock / safety * 100), priority: purchasePriority(stock, safety) });
             });
             list.sort((a, b) => (PURCHASE_PRIORITY_ORDER[a.priority] - PURCHASE_PRIORITY_ORDER[b.priority]) || (a.stock / a.safety - b.stock / b.safety));
@@ -2035,6 +2073,64 @@
             const dt = req.at && typeof req.at.toDate === 'function' ? req.at.toDate() : null;
             const when = dt ? dt.toLocaleDateString('pt-BR') : '';
             return `<div class="text-xs leading-snug"><div class="font-medium text-gray-700">${escapeHTML(when)}${req.by ? ' · ' + escapeHTML(req.by) : ''}</div><div class="text-gray-500">${escapeHTML(String(req.qty ?? ''))} ${escapeHTML(req.unit || '')} · ${escapeHTML(req.priority || '')}</div></div>`;
+        }
+
+        function getPurchaseHistory() {
+            const entries = [];
+            allItemsDocs.forEach(docItem => {
+                const data = docItem.data();
+                let hist = Array.isArray(data.purchaseHistory) ? data.purchaseHistory : [];
+                if (!hist.length && data.lastPurchaseRequest) hist = [data.lastPurchaseRequest];
+                hist.forEach((h, idx) => {
+                    const dt = h && h.at ? (typeof h.at.toDate === 'function' ? h.at.toDate() : new Date(h.at)) : null;
+                    entries.push({
+                        itemId: docItem.id, code: data.code || '', description: data.description || '',
+                        at: dt, by: h.by || '', qty: h.qty, unit: h.unit || data.unit || 'UN', priority: h.priority || '',
+                        sheetRow: h.sheetRow || null,
+                        pending: data.purchasePending === true && idx === hist.length - 1
+                    });
+                });
+            });
+            entries.sort((a, b) => (b.at ? b.at.getTime() : 0) - (a.at ? a.at.getTime() : 0));
+            return entries;
+        }
+
+        function setPurchaseSubtab(tab) {
+            purchaseSubtab = tab;
+            document.querySelectorAll('.purchase-subtab').forEach(btn => {
+                const active = btn.dataset.subtab === tab;
+                btn.classList.toggle('border-blue-600', active);
+                btn.classList.toggle('text-blue-700', active);
+                btn.classList.toggle('border-transparent', !active);
+                btn.classList.toggle('text-gray-500', !active);
+            });
+            document.getElementById('purchase-panel-suggestions').classList.toggle('hidden', tab !== 'suggestions');
+            document.getElementById('purchase-panel-history').classList.toggle('hidden', tab !== 'history');
+            renderPurchaseSuggestions();
+        }
+
+        function renderPurchaseHistory(term, prioFilter) {
+            const body = document.getElementById('purchase-history-list');
+            const emptyEl = document.getElementById('no-purchase-history');
+            const all = getPurchaseHistory();
+            document.getElementById('purchase-count-history').textContent = `(${all.length})`;
+            const rows = all.filter(h => (!prioFilter || h.priority === prioFilter)
+                && (!term || normalizeText(h.code).includes(term) || normalizeText(h.description).includes(term) || normalizeText(h.by).includes(term)));
+            emptyEl.textContent = all.length === 0 ? 'Nenhuma solicitação de compra enviada ainda.' : 'Nenhuma solicitação encontrada com esse filtro.';
+            emptyEl.classList.toggle('hidden', rows.length > 0);
+            body.innerHTML = rows.map(h => `<tr class="hover:bg-gray-50">
+                    <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-600">${h.at ? escapeHTML(h.at.toLocaleDateString('pt-BR')) : '-'}</td>
+                    <td class="px-3 py-3 text-sm text-gray-900">${escapeHTML(h.by)}</td>
+                    <td class="px-3 py-3 whitespace-nowrap text-sm font-medium text-gray-900">${escapeHTML(h.code)}</td>
+                    <td class="px-3 py-3 text-sm text-gray-600"><div class="req-item-text" style="max-width:min(380px,26vw)" data-full="${escapeHTML(`[${h.code}] - ${h.description}`)}">${escapeHTML(h.description)}</div></td>
+                    <td class="px-3 py-3 text-center text-sm text-gray-900">${escapeHTML(Number(h.qty).toLocaleString('pt-BR'))}</td>
+                    <td class="px-3 py-3 text-center text-sm text-gray-600">${escapeHTML(h.unit)}</td>
+                    <td class="px-3 py-3 text-center">${h.priority ? purchasePriorityBadge(h.priority) : '-'}</td>
+                    <td class="px-3 py-3 text-center text-sm text-gray-600">${h.sheetRow ?? '-'}</td>
+                    <td class="px-3 py-3 text-sm">${h.pending
+                        ? `<span class="text-amber-700 font-medium">Aguardando reposição</span><button type="button" data-id="${h.itemId}" class="purchase-reopen-btn block mt-1 text-xs text-blue-600 hover:text-blue-800 underline">Voltar para sugestões</button>`
+                        : '<span class="text-gray-500">Encerrada</span>'}</td>
+                </tr>`).join('');
         }
 
         function renderPurchaseSuggestions() {
@@ -2063,6 +2159,9 @@
 
             const term = normalizeText(document.getElementById('purchase-search')?.value || '').trim();
             const prioFilter = document.getElementById('purchase-priority-filter')?.value || '';
+            document.getElementById('purchase-count-suggestions').textContent = `(${all.length})`;
+            if (purchaseSubtab === 'history') renderPurchaseHistory(term, prioFilter);
+            else document.getElementById('purchase-count-history').textContent = `(${getPurchaseHistory().length})`;
             const rows = all.filter(r => (!prioFilter || r.priority === prioFilter)
                 && (!term || normalizeText(r.data.code).includes(term) || normalizeText(r.data.description).includes(term)));
 
@@ -2143,13 +2242,19 @@
                 if (!result.ok) throw new Error(result.error || 'Falha ao gravar na planilha');
 
                 try { localStorage.setItem('purchaseRequesterName', requester); } catch (_) {}
-                const update = { lastPurchaseRequest: { at: serverTimestamp(), by: requester, qty, unit, priority, sheetRow: result.linha || null } };
+                purchasePendingClosing.delete(itemDoc.id);
+                const historyEntry = { at: new Date(), by: requester, qty, unit, priority, sheetRow: result.linha || null };
+                const update = {
+                    lastPurchaseRequest: { ...historyEntry, at: serverTimestamp() },
+                    purchasePending: true,
+                    purchaseHistory: [...(Array.isArray(itemData.purchaseHistory) ? itemData.purchaseHistory : []), historyEntry]
+                };
                 if (!itemData.unit) update.unit = unit;
                 try { await updateDoc(doc(itemsCollection, itemDoc.id), update); } catch (err) { console.warn('Solicitação enviada, mas não foi possível registrar no item:', err); }
                 logMeta('purchase_request', { itemId: itemDoc.id, code: storeCode(itemData.code), qty, unit, priority, by: requester, sheetRow: result.linha || null });
 
                 document.getElementById('purchase-modal').classList.add('hidden');
-                alert(`Solicitação enviada para a planilha COMPRAS (aba ${result.aba || 'ALMOXARIFADO'}, linha ${result.linha}).\n\n${storeCode(itemData.code)} - ${itemData.description}\n${qty} ${unit} · prioridade ${priority}`);
+                alert(`Solicitação enviada para a planilha COMPRAS (aba ${result.aba || 'ALMOXARIFADO'}, linha ${result.linha}).\n\n${storeCode(itemData.code)} - ${itemData.description}\n${qty} ${unit} · prioridade ${priority}\n\nO item foi para "Histórico de solicitações".`);
             } catch (err) {
                 console.error('Erro ao enviar solicitação de compra:', err);
                 showErr('Não foi possível enviar para a planilha: ' + err.message);
@@ -4889,6 +4994,16 @@
             if (btn) openPurchaseModal(btn.dataset.id);
         });
         attachTruncatedTextTooltip(document.getElementById('purchase-list'));
+        document.querySelectorAll('.purchase-subtab').forEach(btn => btn.addEventListener('click', () => setPurchaseSubtab(btn.dataset.subtab)));
+        attachTruncatedTextTooltip(document.getElementById('purchase-history-list'));
+        document.getElementById('purchase-history-list')?.addEventListener('click', async (e) => {
+            const btn = e.target.closest('.purchase-reopen-btn');
+            if (!btn || !isLoggedIn) return;
+            if (!confirm('Voltar este item para a lista de sugestões? A solicitação continua registrada no histórico.')) return;
+            btn.disabled = true;
+            try { await updateDoc(doc(itemsCollection, btn.dataset.id), { purchasePending: false }); }
+            catch (err) { alert('Não foi possível atualizar: ' + err.message); btn.disabled = false; }
+        });
         document.getElementById('purchase-cancel-btn')?.addEventListener('click', () => document.getElementById('purchase-modal').classList.add('hidden'));
         document.getElementById('purchase-form')?.addEventListener('submit', submitPurchaseRequest);
 
