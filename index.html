@@ -2225,32 +2225,47 @@
                 borderWidth: 2,
                 type: 'bar',
             }));
-            // Linha de média do ano atual
-            const currentYear = new Date().getFullYear();
-            if (grouped[currentYear]) {
-                // Média acumulada mês a mês
-                let soma = 0;
-                let count = 0;
-                const avgProgressiva = grouped[currentYear].map((val, idx) => {
-                    if (val > 0) {
-                        soma += val;
-                        count++;
-                    }
-                    return count > 0 ? soma / count : null;
-                });
+            // ── Linha de média ───────────────────────────────────────────────
+            // Média dos últimos 4 MESES FECHADOS (o mês atual ainda não entra).
+            // Se o item tiver menos histórico, usa só os meses fechados desde o
+            // primeiro consumo registrado. A linha é fixa (mesmo valor em todos
+            // os meses) e muda sozinha quando um novo mês fecha.
+            const MEDIA_MESES = 4;
+            const monthKey = (y, m) => y * 12 + m;            // índice contínuo de meses
+            const totalsByMonth = new Map();
+            let firstMonthIdx = null;
+            reqs.forEach(doc => {
+                const dt = doc.data().statusUpdatedAt.toDate();
+                const k = monthKey(dt.getFullYear(), dt.getMonth());
+                totalsByMonth.set(k, (totalsByMonth.get(k) || 0) + (doc.data().quantity || 0));
+                if (firstMonthIdx === null || k < firstMonthIdx) firstMonthIdx = k;
+            });
+            const hoje = new Date();
+            const lastClosedIdx = monthKey(hoje.getFullYear(), hoje.getMonth()) - 1;
+            const windowStart = Math.max(lastClosedIdx - (MEDIA_MESES - 1), firstMonthIdx ?? Infinity);
+            const mesesConsiderados = [];
+            for (let k = windowStart; k <= lastClosedIdx; k++) mesesConsiderados.push(k);
+
+            if (mesesConsiderados.length > 0) {
+                const soma = mesesConsiderados.reduce((acc, k) => acc + (totalsByMonth.get(k) || 0), 0);
+                const media = soma / mesesConsiderados.length;
+                const nomeMes = k => `${monthLabels[k % 12]}/${String(Math.floor(k / 12)).slice(-2)}`;
+                const periodo = mesesConsiderados.length === 1
+                    ? nomeMes(mesesConsiderados[0])
+                    : `${nomeMes(mesesConsiderados[0])} a ${nomeMes(mesesConsiderados[mesesConsiderados.length - 1])}`;
+                const n = mesesConsiderados.length;
                 datasets.push({
-                    label: `Média ${currentYear}`,
-                    data: avgProgressiva,
+                    label: `Média ${n} ${n === 1 ? 'mês fechado' : 'meses fechados'} (${periodo})`,
+                    data: Array(12).fill(media),
                     type: 'line',
                     borderColor: 'rgba(255,99,132,1)',
                     backgroundColor: 'rgba(255,99,132,0.2)',
                     borderWidth: 2,
+                    borderDash: [6, 4],
                     fill: false,
-                    pointRadius: 5,
-                    pointBackgroundColor: 'rgba(255,99,132,1)',
-                    pointBorderColor: 'rgba(255,99,132,1)',
-                    pointHoverRadius: 7,
-                    pointHoverBackgroundColor: 'rgba(255,99,132,0.8)'
+                    pointRadius: 0,
+                    pointHoverRadius: 5,
+                    pointHoverBackgroundColor: 'rgba(255,99,132,1)'
                 });
             }
             if (monthlyConsumptionChart) monthlyConsumptionChart.destroy();
