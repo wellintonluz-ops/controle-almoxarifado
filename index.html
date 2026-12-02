@@ -411,6 +411,7 @@
                     <button id="tab-items" class="tab hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7.5 12 3 3 7.5l9 4.5 9-4.5Z"/><path d="M3 7.5v9L12 21l9-4.5v-9"/><path d="M12 12v9"/></svg>Itens</button>
                     <button id="tab-employees" class="tab hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7.5" r="3"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16.5 5.5a3 3 0 0 1 0 5.9"/><path d="M19 14.2a6.4 6.4 0 0 1 3 5.3"/></svg>Funcionários</button>
                     <button id="tab-catalog" class="tab hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.3"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.3"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.3"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.3"/></svg>Catálogo</button>
+                    <button id="tab-purchase" class="tab hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1l1.7-6.8H6.6"/></svg>Sugestões de Compra</button>
                 </nav>
             </div>
         </div>
@@ -861,7 +862,7 @@
                 <h2 class="text-xl font-semibold mb-4">Cadastrar Novo Item</h2>
                 <div class="border-t border-b border-gray-200 py-6 my-6">
                      <h3 class="text-lg font-medium text-gray-800 mb-2">Importar em Lote (Excel)</h3>
-                     <p class="text-sm text-gray-500 mb-4">Selecione um arquivo .xlsx/.xls com as colunas "Código", "Descrição", "Estoque de Segurança", "Endereço" e "Quantidade". Opcional: coluna "Estoque Controlado" com Sim/Não (em branco = Sim).</p>
+                     <p class="text-sm text-gray-500 mb-4">Selecione um arquivo .xlsx/.xls com as colunas "Código", "Descrição", "Estoque de Segurança", "Endereço" e "Quantidade". Opcionais: "Unidade" (em branco = UN) e "Estoque Controlado" com Sim/Não (em branco = Sim).</p>
                      <div class="flex items-center space-x-4"><input type="file" id="excel-file-input" accept=".xlsx, .xls" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" /><button id="import-excel-btn" class="btn-secondary font-semibold py-2 px-4 rounded-md shadow-sm whitespace-nowrap" disabled>Importar</button></div>
                      <p id="import-feedback" class="text-sm mt-2"></p>
                 </div>
@@ -870,7 +871,8 @@
                     <div class="md:col-span-1"><label for="item-code" class="block text-sm font-medium text-gray-700">Código</label><input type="text" id="item-code" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"></div>
                     <div class="md:col-span-2"><label for="item-description" class="block text-sm font-medium text-gray-700">Descrição</label><input type="text" id="item-description" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"></div>
                     <div class="md:col-span-1"><label for="item-safety-stock" class="block text-sm font-medium text-gray-700">Estoque Seg.</label><input type="number" id="item-safety-stock" min="0" value="0" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"></div>
-                    <div class="md:col-span-4">
+                    <div class="md:col-span-1"><label for="item-unit" class="block text-sm font-medium text-gray-700">Unidade</label><input type="text" id="item-unit" list="unit-options" value="UN" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm uppercase"></div>
+                    <div class="md:col-span-3 md:pt-6">
                         <label class="inline-flex items-start gap-2 cursor-pointer select-none">
                             <input type="checkbox" id="item-controlled-stock" checked class="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
                             <span class="text-sm text-gray-700"><span class="font-medium">Estoque controlado</span>
@@ -930,6 +932,44 @@
                  <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nome</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Departamento</th><th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ações</th></tr></thead><tbody id="employees-list" class="bg-white divide-y divide-gray-200"></tbody></table>
                      <p id="no-employees" class="text-center text-gray-500 py-8 hidden">Nenhum funcionário encontrado.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Conteúdo da Aba Sugestões de Compra -->
+        <div id="view-purchase" class="hidden">
+            <div class="surface-card p-6">
+                <div class="flex flex-wrap justify-between items-start gap-4 mb-4">
+                    <div class="max-w-3xl">
+                        <h2 class="text-xl font-semibold">Sugestões de Compra</h2>
+                        <p class="text-sm text-gray-500 mt-1">Itens ativos com estoque atual até 50% acima do estoque de segurança. Prioridade pelo estoque atual em relação ao estoque de segurança:
+                            <span class="font-semibold text-green-700">NORMAL</span> de 150% a 136%,
+                            <span class="font-semibold text-amber-700">MEDIO</span> de 135% a 120%,
+                            <span class="font-semibold text-red-700">URGENTE</span> abaixo de 120%.</p>
+                    </div>
+                    <div class="flex flex-wrap items-end gap-3">
+                        <div><label for="purchase-search" class="block text-sm font-medium text-gray-700">Pesquisar</label><input type="text" id="purchase-search" placeholder="Código ou descrição..." class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"></div>
+                        <div><label for="purchase-priority-filter" class="block text-sm font-medium text-gray-700">Prioridade</label><select id="purchase-priority-filter" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"><option value="">Todas</option><option value="URGENTE">URGENTE</option><option value="MEDIO">MEDIO</option><option value="NORMAL">NORMAL</option></select></div>
+                    </div>
+                </div>
+                <div id="purchase-summary" class="flex flex-wrap gap-2 mb-4 text-xs"></div>
+                <p id="loading-purchase" class="hidden text-sm text-gray-500 py-6 text-center">Carregando estoque...</p>
+                <div class="overflow-x-auto">
+                    <table id="purchase-table" class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50"><tr>
+                            <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Código</th>
+                            <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Descrição</th>
+                            <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Un.</th>
+                            <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Estoque atual</th>
+                            <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Estoque seg.</th>
+                            <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">% do estoque seg.</th>
+                            <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Prioridade</th>
+                            <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Última solicitação</th>
+                            <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Ação</th>
+                        </tr></thead>
+                        <tbody id="purchase-list" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                    <p id="no-purchase" class="hidden text-center text-gray-500 py-8">Nenhum item precisa de compra no momento.</p>
                 </div>
             </div>
         </div>
@@ -1033,6 +1073,35 @@
             </div>
         </div>
     </div>
+    <datalist id="unit-options"><option value="UN"></option><option value="CX"></option><option value="PCT"></option><option value="PC"></option><option value="KG"></option><option value="FD"></option><option value="L"></option><option value="M"></option><option value="PAR"></option><option value="RL"></option><option value="SC"></option></datalist>
+    <div id="purchase-modal" class="modal-backdrop hidden">
+        <div class="modal-content max-w-lg">
+            <h3 class="text-lg font-medium leading-6 text-gray-900 mb-4">Enviar solicitação de compra</h3>
+            <div id="purchase-modal-item" class="mb-4 rounded-lg bg-slate-50 border border-slate-200 p-3 text-sm"></div>
+            <form id="purchase-form" novalidate>
+                <div class="mb-4">
+                    <label for="purchase-requester" class="block text-sm font-medium text-gray-700">Seu nome (solicitante)</label>
+                    <input type="text" id="purchase-requester" autocomplete="name" placeholder="Nome de quem está solicitando" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-4 mb-2">
+                    <div>
+                        <label for="purchase-qty" class="block text-sm font-medium text-gray-700">Quantidade</label>
+                        <input type="number" id="purchase-qty" min="0" step="any" placeholder="Ex.: 50" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                    </div>
+                    <div>
+                        <label for="purchase-unit" class="block text-sm font-medium text-gray-700">Unidade de medida</label>
+                        <input type="text" id="purchase-unit" list="unit-options" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm uppercase">
+                    </div>
+                </div>
+                <p class="text-xs text-gray-500 mb-3">Vai para a planilha COMPRAS, aba ALMOXARIFADO, com a data de hoje e área ALMOXARIFADO.</p>
+                <p id="purchase-error" class="hidden text-sm text-red-600 mb-3"></p>
+                <div class="flex justify-end gap-3">
+                    <button type="button" id="purchase-cancel-btn" class="btn-secondary px-4 py-2 rounded-md">Cancelar</button>
+                    <button type="submit" id="purchase-submit-btn" class="btn-primary px-4 py-2 rounded-md">Enviar solicitação</button>
+                </div>
+            </form>
+        </div>
+    </div>
     <div id="edit-item-modal" class="modal-backdrop hidden">
         <div class="modal-content">
             <h3 class="text-lg font-medium leading-6 text-gray-900 mb-4">Editar Item</h3>
@@ -1049,6 +1118,10 @@
                 <div class="mb-4">
                     <label for="edit-item-safety-stock" class="block text-sm font-medium text-gray-700">Estoque de Segurança</label>
                     <input type="number" id="edit-item-safety-stock" min="0" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                </div>
+                <div class="mb-4">
+                    <label for="edit-item-unit" class="block text-sm font-medium text-gray-700">Unidade de medida</label>
+                    <input type="text" id="edit-item-unit" list="unit-options" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm uppercase">
                 </div>
                 <div class="mb-4">
                     <label class="inline-flex items-start gap-2 cursor-pointer select-none">
@@ -1267,11 +1340,11 @@
         const tabDashboard = document.getElementById('tab-dashboard');
         const tabKanban = document.getElementById('tab-kanban');
         const tabLabels = document.getElementById('tab-labels');
-        const tabRequisitions = document.getElementById('tab-requisitions'), tabStock = document.getElementById('tab-stock'), tabItems = document.getElementById('tab-items'), tabEmployees = document.getElementById('tab-employees'), tabCatalog = document.getElementById('tab-catalog');
+        const tabRequisitions = document.getElementById('tab-requisitions'), tabStock = document.getElementById('tab-stock'), tabItems = document.getElementById('tab-items'), tabEmployees = document.getElementById('tab-employees'), tabCatalog = document.getElementById('tab-catalog'), tabPurchase = document.getElementById('tab-purchase');
         const viewDashboard = document.getElementById('view-dashboard');
         const viewKanban = document.getElementById('view-kanban');
         const viewLabels = document.getElementById('view-labels');
-        const viewRequisitions = document.getElementById('view-requisitions'), viewStock = document.getElementById('view-stock'), viewItems = document.getElementById('view-items'), viewEmployees = document.getElementById('view-employees'), viewCatalog = document.getElementById('view-catalog');
+        const viewRequisitions = document.getElementById('view-requisitions'), viewStock = document.getElementById('view-stock'), viewItems = document.getElementById('view-items'), viewEmployees = document.getElementById('view-employees'), viewCatalog = document.getElementById('view-catalog'), viewPurchase = document.getElementById('view-purchase');
         const requisitionForm = document.getElementById('requisition-form'), requisitionsListBody = document.getElementById('requisitions-list'), loadingRequisitions = document.getElementById('loading-requisitions'), noRequisitionsMessage = document.getElementById('no-requisitions'), filterStatus = document.getElementById('filter-status'), filterRequester = document.getElementById('filter-requester'), requesterSelect = document.getElementById('requester-select'), departmentInput = document.getElementById('department'), itemSelect = document.getElementById('item-select'), selectedItemCodeInput = document.getElementById('selected-item-code');
         const itemForm = document.getElementById('item-form'), itemsListBody = document.getElementById('items-list'), loadingItems = document.getElementById('loading-items'), noItemsMessage = document.getElementById('no-items'), submitItemBtn = document.getElementById('submit-item-btn'), excelFileInput = document.getElementById('excel-file-input'), importExcelBtn = document.getElementById('import-excel-btn'), importFeedback = document.getElementById('import-feedback'), cleanDuplicatesBtn = document.getElementById('clean-duplicates-btn');
         const itemPhotoInput = document.getElementById('item-photo'), photoPreview = document.getElementById('photo-preview'), photoPreviewImg = document.getElementById('photo-preview-img'), removePhotoBtn = document.getElementById('remove-photo-btn');
@@ -1903,6 +1976,187 @@
         // Itens com "Estoque controlado" desmarcado são inativados
         // automaticamente quando o saldo total chega a zero. Itens antigos,
         // sem esse campo, contam como controlados (nada muda para eles).
+        // ── Sugestões de Compra ─────────────────────────────────────────────
+        // Itens ativos com estoque atual até 150% do estoque de segurança.
+        // Prioridade (estoque atual ÷ estoque de segurança):
+        //   NORMAL  → de 150% até acima de 135%
+        //   MEDIO   → de 135% até 120%
+        //   URGENTE → abaixo de 120%
+        // O envio grava uma linha na planilha COMPRAS (aba ALMOXARIFADO) por
+        // meio do Apps Script "Solicitações de compra - Almoxarifado".
+        const PURCHASE_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwxxTSWHeLQX81qDRlnJ67xKde7EFidpAQKttHdMwd4B3NmpVmYQE_8hFE-mTzYrD5eag/exec';
+        const PURCHASE_TOKEN = 'ft7gbLzyaX3sjgL2jn-vYWxBImuZBZjU';
+        const PURCHASE_PRIORITY_ORDER = { URGENTE: 0, MEDIO: 1, NORMAL: 2 };
+        let purchaseCurrentItemId = null;
+
+        function normalizeUnit(value) {
+            const u = String(value ?? '').trim().toUpperCase();
+            return u || 'UN';
+        }
+
+        // Contas em números inteiros (×100) para não sofrer com arredondamento.
+        function isPurchaseCandidate(stock, safety) {
+            return safety > 0 && stock * 100 <= safety * 150;
+        }
+        function purchasePriority(stock, safety) {
+            if (stock * 100 < safety * 120) return 'URGENTE';
+            if (stock * 100 <= safety * 135) return 'MEDIO';
+            return 'NORMAL';
+        }
+        function purchasePriorityBadge(priority) {
+            const cls = priority === 'URGENTE' ? 'bg-red-100 text-red-700 border-red-200'
+                : priority === 'MEDIO' ? 'bg-amber-100 text-amber-800 border-amber-200'
+                : 'bg-green-100 text-green-700 border-green-200';
+            return `<span class="inline-block px-2 py-0.5 rounded-full border text-xs font-semibold ${cls}">${priority}</span>`;
+        }
+
+        function getPurchaseSuggestions() {
+            const totals = new Map();
+            allStockLocationsDocs.forEach(loc => {
+                const d = loc.data();
+                const key = storeCode(d.itemCode);
+                if (key) totals.set(key, (totals.get(key) || 0) + (Number(d.quantity) || 0));
+            });
+            const list = [];
+            allItemsDocs.forEach(docItem => {
+                const data = docItem.data();
+                if (data.active === false) return;
+                const safety = Number(data.safetyStock) || 0;
+                const stock = totals.get(storeCode(data.code)) || 0;
+                if (!isPurchaseCandidate(stock, safety)) return;
+                list.push({ id: docItem.id, data, stock, safety, pct: Math.round(stock / safety * 100), priority: purchasePriority(stock, safety) });
+            });
+            list.sort((a, b) => (PURCHASE_PRIORITY_ORDER[a.priority] - PURCHASE_PRIORITY_ORDER[b.priority]) || (a.stock / a.safety - b.stock / b.safety));
+            return list;
+        }
+
+        function formatLastPurchaseRequest(req) {
+            if (!req) return '<span class="text-gray-300">-</span>';
+            const dt = req.at && typeof req.at.toDate === 'function' ? req.at.toDate() : null;
+            const when = dt ? dt.toLocaleDateString('pt-BR') : '';
+            return `<div class="text-xs leading-snug"><div class="font-medium text-gray-700">${escapeHTML(when)}${req.by ? ' · ' + escapeHTML(req.by) : ''}</div><div class="text-gray-500">${escapeHTML(String(req.qty ?? ''))} ${escapeHTML(req.unit || '')} · ${escapeHTML(req.priority || '')}</div></div>`;
+        }
+
+        function renderPurchaseSuggestions() {
+            const view = document.getElementById('view-purchase');
+            const body = document.getElementById('purchase-list');
+            if (!view || !body || view.classList.contains('hidden')) return;
+            const loadingEl = document.getElementById('loading-purchase');
+            const emptyEl = document.getElementById('no-purchase');
+            const summaryEl = document.getElementById('purchase-summary');
+
+            if (!hasFullStockData()) {
+                loadingEl.textContent = allowSecondaryStock
+                    ? 'Carregando estoque...'
+                    : 'O estoque (Projeto 2) não está conectado neste navegador. Clique em "Conectar Projeto 2".';
+                loadingEl.classList.remove('hidden');
+                body.innerHTML = ''; emptyEl.classList.add('hidden'); summaryEl.innerHTML = '';
+                return;
+            }
+            loadingEl.classList.add('hidden');
+
+            const all = getPurchaseSuggestions();
+            const counts = { URGENTE: 0, MEDIO: 0, NORMAL: 0 };
+            all.forEach(r => counts[r.priority]++);
+            summaryEl.innerHTML = `<span class="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-medium">${all.length} ${all.length === 1 ? 'item' : 'itens'}</span>`
+                + ['URGENTE', 'MEDIO', 'NORMAL'].map(p => `<span class="inline-flex items-center gap-1">${purchasePriorityBadge(p)}<span class="text-gray-600">${counts[p]}</span></span>`).join('');
+
+            const term = normalizeText(document.getElementById('purchase-search')?.value || '').trim();
+            const prioFilter = document.getElementById('purchase-priority-filter')?.value || '';
+            const rows = all.filter(r => (!prioFilter || r.priority === prioFilter)
+                && (!term || normalizeText(r.data.code).includes(term) || normalizeText(r.data.description).includes(term)));
+
+            emptyEl.textContent = all.length === 0 ? 'Nenhum item precisa de compra no momento.' : 'Nenhum item encontrado com esse filtro.';
+            emptyEl.classList.toggle('hidden', rows.length > 0);
+            body.innerHTML = rows.map(r => `<tr class="hover:bg-gray-50">
+                    <td class="px-3 py-3 whitespace-nowrap text-sm font-medium text-gray-900">${escapeHTML(r.data.code || '')}</td>
+                    <td class="px-3 py-3 text-sm text-gray-600"><div class="req-item-text" style="max-width:min(420px,28vw)" data-full="${escapeHTML(`[${r.data.code || ''}] - ${r.data.description || ''}`)}">${escapeHTML(r.data.description || '')}</div></td>
+                    <td class="px-3 py-3 text-center text-sm text-gray-600">${escapeHTML(r.data.unit || 'UN')}</td>
+                    <td class="px-3 py-3 text-center text-sm font-semibold text-gray-900">${r.stock.toLocaleString('pt-BR')}</td>
+                    <td class="px-3 py-3 text-center text-sm text-gray-600">${r.safety.toLocaleString('pt-BR')}</td>
+                    <td class="px-3 py-3 text-center text-sm text-gray-600">${r.pct}%</td>
+                    <td class="px-3 py-3 text-center">${purchasePriorityBadge(r.priority)}</td>
+                    <td class="px-3 py-3">${formatLastPurchaseRequest(r.data.lastPurchaseRequest)}</td>
+                    <td class="px-3 py-3 text-center whitespace-nowrap"><button type="button" data-id="${r.id}" class="purchase-send-btn btn-primary text-xs px-3 py-1.5 rounded-md">Enviar solicitação de compra</button></td>
+                </tr>`).join('');
+        }
+
+        function openPurchaseModal(itemId) {
+            const row = getPurchaseSuggestions().find(r => r.id === itemId);
+            if (!row) { alert('Este item não está mais na lista de sugestões.'); return; }
+            purchaseCurrentItemId = itemId;
+            document.getElementById('purchase-modal-item').innerHTML = `
+                <div class="flex items-start justify-between gap-3">
+                    <div><div class="font-mono text-xs text-gray-500">${escapeHTML(row.data.code || '')}</div>
+                        <div class="font-medium text-gray-900">${escapeHTML(row.data.description || '')}</div></div>
+                    ${purchasePriorityBadge(row.priority)}
+                </div>
+                <div class="mt-2 text-xs text-gray-600">Estoque atual <b>${row.stock.toLocaleString('pt-BR')}</b> · Estoque de segurança <b>${row.safety.toLocaleString('pt-BR')}</b> (${row.pct}%)</div>`;
+            let savedName = '';
+            try { savedName = localStorage.getItem('purchaseRequesterName') || ''; } catch (_) {}
+            document.getElementById('purchase-requester').value = savedName;
+            document.getElementById('purchase-qty').value = '';
+            document.getElementById('purchase-unit').value = row.data.unit || 'UN';
+            document.getElementById('purchase-error').classList.add('hidden');
+            const btn = document.getElementById('purchase-submit-btn');
+            btn.disabled = false; btn.textContent = 'Enviar solicitação';
+            document.getElementById('purchase-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById(savedName ? 'purchase-qty' : 'purchase-requester').focus(), 50);
+        }
+
+        async function submitPurchaseRequest(e) {
+            e.preventDefault();
+            const errEl = document.getElementById('purchase-error');
+            const showErr = msg => { errEl.textContent = msg; errEl.classList.remove('hidden'); };
+            errEl.classList.add('hidden');
+            if (!isLoggedIn) { showErr('Faça login como admin para enviar.'); return; }
+
+            const requester = document.getElementById('purchase-requester').value.trim();
+            const qty = Number(String(document.getElementById('purchase-qty').value).replace(',', '.'));
+            const unit = normalizeUnit(document.getElementById('purchase-unit').value);
+            if (!requester) { showErr('Informe o nome de quem está solicitando.'); return; }
+            if (!(qty > 0)) { showErr('Informe uma quantidade maior que zero.'); return; }
+
+            // Recalcula com os dados mais recentes no momento do envio
+            const row = getPurchaseSuggestions().find(r => r.id === purchaseCurrentItemId);
+            const itemDoc = allItemsDocs.find(d => d.id === purchaseCurrentItemId);
+            if (!itemDoc) { showErr('Item não encontrado.'); return; }
+            const itemData = itemDoc.data();
+            const priority = row ? row.priority : purchasePriority(0, Number(itemData.safetyStock) || 1);
+
+            const btn = document.getElementById('purchase-submit-btn');
+            btn.disabled = true; btn.textContent = 'Enviando...';
+            try {
+                const resp = await fetch(PURCHASE_WEBAPP_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        token: PURCHASE_TOKEN,
+                        solicitante: requester,
+                        codigo: storeCode(itemData.code),
+                        descricao: itemData.description || '',
+                        quantidade: qty,
+                        unidade: unit,
+                        prioridade: priority
+                    })
+                });
+                const result = await resp.json();
+                if (!result.ok) throw new Error(result.error || 'Falha ao gravar na planilha');
+
+                try { localStorage.setItem('purchaseRequesterName', requester); } catch (_) {}
+                const update = { lastPurchaseRequest: { at: serverTimestamp(), by: requester, qty, unit, priority, sheetRow: result.linha || null } };
+                if (!itemData.unit) update.unit = unit;
+                try { await updateDoc(doc(itemsCollection, itemDoc.id), update); } catch (err) { console.warn('Solicitação enviada, mas não foi possível registrar no item:', err); }
+                logMeta('purchase_request', { itemId: itemDoc.id, code: storeCode(itemData.code), qty, unit, priority, by: requester, sheetRow: result.linha || null });
+
+                document.getElementById('purchase-modal').classList.add('hidden');
+                alert(`Solicitação enviada para a planilha COMPRAS (aba ${result.aba || 'ALMOXARIFADO'}, linha ${result.linha}).\n\n${storeCode(itemData.code)} - ${itemData.description}\n${qty} ${unit} · prioridade ${priority}`);
+            } catch (err) {
+                console.error('Erro ao enviar solicitação de compra:', err);
+                showErr('Não foi possível enviar para a planilha: ' + err.message);
+                btn.disabled = false; btn.textContent = 'Enviar solicitação';
+            }
+        }
+
         function isControlledItem(itemData) {
             return itemData?.controlledStock !== false;
         }
@@ -2848,6 +3102,7 @@
         };
 
         const renderItems = () => {
+            renderPurchaseSuggestions();
             hideReqItemTooltip(); // as linhas serão redesenhadas
             noItemsMessage.classList.toggle('hidden', allItemsDocs.length > 0);
             
@@ -3090,7 +3345,7 @@
             const isAdmin = isLoggedIn;
             const hasFirebaseSession = !!auth.currentUser;
 
-            const tabs = [tabDashboard, tabStock, tabLabels, tabItems, tabEmployees, tabCatalog]; // kanban excluído: visível para todos
+            const tabs = [tabDashboard, tabStock, tabLabels, tabItems, tabEmployees, tabCatalog, tabPurchase]; // kanban excluído: visível para todos
             if (isAdmin) {
                 loginLogoutBtn.textContent = 'Logout';
                 loginLogoutBtn.classList.replace('btn-primary', 'btn-secondary');
@@ -3103,7 +3358,7 @@
                 // Kanban fica visível mas sem edição — re-render para remover botões admin
                 tabKanban.classList.remove('hidden');
                 if (tabs.some(t => t.classList.contains('tab-active'))) {
-                    handleTabClick(tabRequisitions, viewRequisitions, tabs, [viewDashboard, viewKanban, viewLabels, viewStock, viewItems, viewEmployees, viewCatalog]);
+                    handleTabClick(tabRequisitions, viewRequisitions, tabs, [viewDashboard, viewKanban, viewLabels, viewStock, viewItems, viewEmployees, viewCatalog, viewPurchase]);
                 }
             }
             
@@ -3476,6 +3731,7 @@
                         description: document.getElementById('item-description').value.trim(),
                         safetyStock: Number(document.getElementById('item-safety-stock').value) || 0,
                         controlledStock: document.getElementById('item-controlled-stock').checked,
+                        unit: normalizeUnit(document.getElementById('item-unit').value),
                         active: true,
                         photoBase64: photoBase64
                     }); 
@@ -3747,6 +4003,7 @@
                         const addressKey = Object.keys(row).find(k => k.toLowerCase() === 'endereço' || k.toLowerCase() === 'endereco');
                         const qtyKey = Object.keys(row).find(k => k.toLowerCase() === 'quantidade');
                         const controlledKey = Object.keys(row).find(k => normalizeText(k).replace(/\s+/g, '') === 'estoquecontrolado');
+                        const unitKey = Object.keys(row).find(k => ['unidade', 'un', 'unidadedemedida', 'un.med', 'unmed'].includes(normalizeText(k).replace(/[\s-]+/g, '')));
 
                         const code = storeCode(row[codeKey]);
                         const codeUpper = code;
@@ -3759,7 +4016,7 @@
                             const newItemRef = doc(itemsCollection);
                             const controlledRaw = controlledKey ? normalizeText(String(row[controlledKey] ?? '')).trim() : '';
                             const controlledStock = !['nao', 'n', 'false', '0', 'no'].includes(controlledRaw);
-                            itemsBatch.set(newItemRef, { code, description, safetyStock, controlledStock, active: true });
+                            itemsBatch.set(newItemRef, { code, description, safetyStock, controlledStock, unit: normalizeUnit(unitKey ? row[unitKey] : ''), active: true });
                             newCodesInBatch.add(codeUpper);
                         } else {
                             skippedDuplicates++;
@@ -3838,6 +4095,7 @@
                 document.getElementById('edit-item-description').value = itemData.description;
                 document.getElementById('edit-item-safety-stock').value = itemData.safetyStock || 0;
                 document.getElementById('edit-item-controlled-stock').checked = isControlledItem(itemData);
+                document.getElementById('edit-item-unit').value = itemData.unit || 'UN';
                 
                 // Resetar flags e inputs
                 shouldRemoveEditPhoto = false;
@@ -3867,7 +4125,8 @@
                 code: storeCode(document.getElementById('edit-item-code').value),
                 description: document.getElementById('edit-item-description').value,
                 safetyStock: Number(document.getElementById('edit-item-safety-stock').value) || 0,
-                controlledStock: document.getElementById('edit-item-controlled-stock').checked
+                controlledStock: document.getElementById('edit-item-controlled-stock').checked,
+                unit: normalizeUnit(document.getElementById('edit-item-unit').value)
             };
             
             // Se marcou para remover foto
@@ -4606,10 +4865,12 @@
 
             // Estoque completo (projeto 2): só carrega quando o admin abre uma
             // aba que mostra todos os endereços/saldos.
-            if ((activeView === viewStock || activeView === viewItems || activeView === viewCatalog) && !fullStockViewRequested) {
+            if ((activeView === viewStock || activeView === viewItems || activeView === viewCatalog || activeView === viewPurchase) && !fullStockViewRequested) {
                 fullStockViewRequested = true;
                 startRealtimeListeners();
             }
+
+            if (activeView === viewPurchase) renderPurchaseSuggestions();
 
             // Dashboard: gráficos e médias usam o histórico completo.
             if (activeView === viewDashboard) {
@@ -4620,8 +4881,19 @@
         if (reqHistoryBtn) reqHistoryBtn.addEventListener('click', () => loadFullRequisitionHistory());
         updateRequisitionHistoryBar();
 
-        const allTabs = [tabDashboard, tabRequisitions, tabStock, tabKanban, tabLabels, tabItems, tabEmployees, tabCatalog];
-        const allViews = [viewDashboard, viewRequisitions, viewStock, viewKanban, viewLabels, viewItems, viewEmployees, viewCatalog];
+        // Sugestões de Compra: filtros, botão de envio e card
+        document.getElementById('purchase-search')?.addEventListener('input', renderPurchaseSuggestions);
+        document.getElementById('purchase-priority-filter')?.addEventListener('change', renderPurchaseSuggestions);
+        document.getElementById('purchase-list')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('.purchase-send-btn');
+            if (btn) openPurchaseModal(btn.dataset.id);
+        });
+        attachTruncatedTextTooltip(document.getElementById('purchase-list'));
+        document.getElementById('purchase-cancel-btn')?.addEventListener('click', () => document.getElementById('purchase-modal').classList.add('hidden'));
+        document.getElementById('purchase-form')?.addEventListener('submit', submitPurchaseRequest);
+
+        const allTabs = [tabDashboard, tabRequisitions, tabStock, tabKanban, tabLabels, tabItems, tabEmployees, tabCatalog, tabPurchase];
+        const allViews = [viewDashboard, viewRequisitions, viewStock, viewKanban, viewLabels, viewItems, viewEmployees, viewCatalog, viewPurchase];
         allTabs.forEach((tab, index) => {
             tab.addEventListener('click', () => handleTabClick(tab, allViews[index], allTabs.filter(t => t !== tab), allViews.filter(v => v !== allViews[index])));
         });
