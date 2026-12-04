@@ -380,6 +380,11 @@
         tbody tr:hover { background-color: #f8fafc; }
             /* Sugestões de Compra / Histórico: a tabela rola dentro da caixa e o cabeçalho fica fixo */
         .purchase-scroll { overflow: auto; max-height: max(320px, calc(100vh - 140px)); border-radius: 0.5rem; }
+        /* O cartão ocupa a altura da tela: título, filtros, sub-abas e cabeçalho
+           da tabela ficam parados; só as linhas da tabela rolam */
+        #purchase-card { display: flex; flex-direction: column; }
+        #purchase-panel-suggestions:not(.hidden), #purchase-panel-history:not(.hidden) { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+        #purchase-card.purchase-fit .purchase-scroll { flex: 1 1 auto; min-height: 0; max-height: none; }
         .purchase-scroll thead th { position: sticky; top: 0; z-index: 2; background: #f9fafb; box-shadow: inset 0 -1px 0 #e5e7eb; }
 </style>
     <!-- Tailwind pré-compilado (v3.4.17). Substitui o cdn.tailwindcss.com, que recompilava o CSS no navegador a cada mudança na tela e deixava tudo lento. Se usar classes novas do Tailwind, é preciso recompilar. -->
@@ -949,7 +954,7 @@
 
         <!-- Conteúdo da Aba Sugestões de Compra -->
         <div id="view-purchase" class="hidden">
-            <div class="surface-card p-6">
+            <div id="purchase-card" class="surface-card p-6">
                 <div class="flex flex-wrap justify-between items-start gap-4 mb-4">
                     <div class="max-w-3xl">
                         <h2 class="text-xl font-semibold">Sugestões de Compra</h2>
@@ -2150,6 +2155,18 @@
             await updateDoc(doc(itemsCollection, itemId), update);
             logMeta('purchase_history_delete', { itemId, code: storeCode(data.code), histIndex, by: auth?.currentUser?.email || '' });
         }
+
+        // Ajusta a altura do cartão de Sugestões de Compra ao espaço da tela, para
+        // que o topo (título, filtros, sub-abas, cabeçalho) não saia de vista
+        function fitPurchaseCard(scrollTop = false) {
+            const card = document.getElementById('purchase-card');
+            if (!card || viewPurchase.classList.contains('hidden')) return;
+            if (scrollTop) window.scrollTo(0, 0);
+            const top = card.getBoundingClientRect().top + window.scrollY;
+            card.style.height = `max(520px, calc(100vh - ${Math.round(top + 16)}px))`;
+            card.classList.add('purchase-fit');
+        }
+        window.addEventListener('resize', () => debouncedRender('purchase-fit', () => fitPurchaseCard(), 150));
 
         function setPurchaseSubtab(tab) {
             purchaseSubtab = tab;
@@ -5106,6 +5123,7 @@
                 if (pend && pend.has('dashboard-item-select')) { pend.get('dashboard-item-select')(); pend.delete('dashboard-item-select'); }
             }
             flushLazyRenders(activeView);
+            if (activeView === viewPurchase) requestAnimationFrame(() => fitPurchaseCard(true));
 
             // Se a aba do catálogo foi clicada, renderizar
             if (activeView === viewCatalog) {
