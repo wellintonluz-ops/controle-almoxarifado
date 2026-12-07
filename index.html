@@ -994,7 +994,7 @@
                 </div>
                 </div>
                 <div id="purchase-panel-history" class="hidden">
-                    <p class="text-sm text-gray-500 mb-3">Solicitações já enviadas para a planilha COMPRAS. O item fica <b>aguardando reposição</b> até o estoque voltar acima de 150% do estoque de segurança; depois disso, volta a aparecer em Sugestões quando precisar de nova compra.</p>
+                    <p class="text-sm text-gray-500 mb-3">Solicitações já enviadas para a planilha COMPRAS. As entradas do item (Entrada Manual ou importação) são somadas na solicitação: chegou a quantidade pedida, ela fica <b>Atendida</b> sozinha; chegou menos, fica <b>Parcial</b> aguardando o restante. Também fica Atendida se o estoque passar de 150% do estoque de segurança. Depois de atendida, o item volta a aparecer em Sugestões quando precisar de nova compra.</p>
                     <div class="purchase-scroll">
                         <table class="min-w-full divide-y divide-gray-200">
                             <thead class="bg-gray-50"><tr>
@@ -2082,7 +2082,7 @@
                     // solicitação; numa próxima queda o item volta às sugestões.
                     if (data.purchasePending === true && isLoggedIn && hasFullStockData() && !purchasePendingClosing.has(docItem.id)) {
                         purchasePendingClosing.add(docItem.id);
-                        updateDoc(doc(itemsCollection, docItem.id), { purchasePending: false })
+                        updateDoc(doc(itemsCollection, docItem.id), closeLatestPurchaseUpdate(data, 'estoque'))
                             .catch(err => { purchasePendingClosing.delete(docItem.id); console.warn('Não foi possível encerrar a solicitação do item:', err); });
                     }
                     return;
@@ -2101,6 +2101,59 @@
             return `<div class="text-xs leading-snug"><div class="font-medium text-gray-700">${escapeHTML(when)}${req.by ? ' · ' + escapeHTML(req.by) : ''}</div><div class="text-gray-500">${escapeHTML(String(req.qty ?? ''))} ${escapeHTML(req.unit || '')} · ${escapeHTML(req.priority || '')}</div></div>`;
         }
 
+        // Marca a solicitação mais recente do item como encerrada, guardando quando e por quê
+        // ('recebimento' = chegou a quantidade pedida; 'estoque' = estoque passou de 150%;
+        // 'manual' = botão "Voltar para sugestões")
+        function closeLatestPurchaseUpdate(data, closedBy) {
+            const update = { purchasePending: false };
+            const hist = Array.isArray(data.purchaseHistory) ? [...data.purchaseHistory] : [];
+            if (hist.length) {
+                hist[hist.length - 1] = { ...hist[hist.length - 1], closedAt: new Date(), closedBy };
+                update.purchaseHistory = hist;
+            }
+            return update;
+        }
+
+        // Entrada de material (Entrada Manual ou importação em lote): soma o que chegou
+        // na solicitação em aberto do item. Recebeu a quantidade pedida (ou mais) →
+        // "Atendida" automaticamente. Recebeu menos → "Parcial", aguardando o restante.
+        async function registerPurchaseReceipt(itemCode, quantity) {
+            const qty = Number(quantity);
+            if (!(qty > 0) || !itemsCollection) return;
+            const key = storeCode(itemCode);
+            const itemDoc = allItemsDocs.find(d => storeCode(d.data().code) === key && d.data().purchasePending === true);
+            if (!itemDoc) return;
+            const ref = doc(itemsCollection, itemDoc.id);
+            try {
+                let result = null;
+                await runTransaction(itemsCollection.firestore, async (tx) => {
+                    const snap = await tx.get(ref);
+                    if (!snap.exists()) return;
+                    const data = snap.data();
+                    if (data.purchasePending !== true) return;
+                    const hist = Array.isArray(data.purchaseHistory) ? [...data.purchaseHistory] : [];
+                    if (!hist.length) return;
+                    const i = hist.length - 1;
+                    const last = { ...hist[i] };
+                    last.received = (Number(last.received) || 0) + qty;
+                    last.lastReceiptAt = new Date();
+                    const update = {};
+                    if (last.received >= (Number(last.qty) || 0)) {
+                        last.closedAt = new Date();
+                        last.closedBy = 'recebimento';
+                        update.purchasePending = false;
+                    }
+                    hist[i] = last;
+                    update.purchaseHistory = hist;
+                    tx.update(ref, update);
+                    result = { received: last.received, requested: Number(last.qty) || 0, closed: update.purchasePending === false };
+                });
+                if (result) logMeta('purchase_receipt', { itemCode: key, quantity: qty, ...result });
+            } catch (err) {
+                console.warn('Não foi possível registrar o recebimento na solicitação de compra:', err);
+            }
+        }
+
         function getPurchaseHistory() {
             const entries = [];
             allItemsDocs.forEach(docItem => {
@@ -2116,6 +2169,10 @@
                         histIndex: Array.isArray(data.purchaseHistory) && data.purchaseHistory.length ? idx : -1,
                         atMs: dt ? dt.getTime() : null,
                         pending: data.purchasePending === true && idx === hist.length - 1,
+                        received: Number(h.received) || 0,
+                        closedBy: h.closedBy || '',
+                        closedAt: h.closedAt ? (typeof h.closedAt.toDate === 'function' ? h.closedAt.toDate() : new Date(h.closedAt)) : null,
+                        lastReceiptAt: h.lastReceiptAt ? (typeof h.lastReceiptAt.toDate === 'function' ? h.lastReceiptAt.toDate() : new Date(h.lastReceiptAt)) : null,
                         inactive: data.active === false
                     });
                 });
@@ -2182,6 +2239,31 @@
             renderPurchaseSuggestions();
         }
 
+        function purchaseHistoryStatusHtml(h) {
+            const fmtQty = n => escapeHTML(Number(n).toLocaleString('pt-BR'));
+            const fmtDate = d => d && !isNaN(d) ? escapeHTML(d.toLocaleDateString('pt-BR')) : '';
+            const note = txt => `<div class="text-xs text-gray-500 mt-0.5">${txt}</div>`;
+            const inactiveTag = h.inactive ? '<div class="text-[10px] uppercase tracking-wide text-gray-400 mt-1">item inativo</div>' : '';
+            const receivedNote = h.received > 0 ? note(`Recebido ${fmtQty(h.received)} de ${fmtQty(h.qty)}`) : '';
+            if (h.pending && !h.inactive) {
+                const reopen = `<button type="button" data-id="${h.itemId}" class="purchase-reopen-btn block mt-1 text-xs text-blue-600 hover:text-blue-800 underline">Voltar para sugestões</button>`;
+                if (h.received > 0) {
+                    return `<span class="text-amber-700 font-medium">Parcial</span>${note(`Recebido ${fmtQty(h.received)} de ${fmtQty(h.qty)}${h.lastReceiptAt ? ` · última entrada ${fmtDate(h.lastReceiptAt)}` : ''}`)}${note('Aguardando o restante')}${reopen}`;
+                }
+                return `<span class="text-amber-700 font-medium">Aguardando reposição</span>${reopen}`;
+            }
+            if (h.closedBy === 'recebimento') {
+                return `<span class="text-green-700 font-medium">Atendida</span>${note(`Recebido ${fmtQty(h.received)}${h.closedAt ? ` em ${fmtDate(h.closedAt)}` : ''}`)}${inactiveTag}`;
+            }
+            if (h.closedBy === 'estoque') {
+                return `<span class="text-green-700 font-medium">Atendida</span>${note(`Estoque acima de 150%${h.closedAt ? ` em ${fmtDate(h.closedAt)}` : ''}`)}${receivedNote}${inactiveTag}`;
+            }
+            if (h.closedBy === 'manual') {
+                return `<span class="text-gray-500">Encerrada</span>${note(`Manualmente${h.closedAt ? ` em ${fmtDate(h.closedAt)}` : ''}`)}${receivedNote}${inactiveTag}`;
+            }
+            return `<span class="text-gray-500">Encerrada</span>${receivedNote}${inactiveTag}`;
+        }
+
         function renderPurchaseHistory(term, prioFilter) {
             const body = document.getElementById('purchase-history-list');
             const canDelete = canDeletePurchaseHistory();
@@ -2202,11 +2284,7 @@
                     <td class="px-3 py-3 text-center text-sm text-gray-600">${escapeHTML(h.unit)}</td>
                     <td class="px-3 py-3 text-center">${h.priority ? purchasePriorityBadge(h.priority) : '-'}</td>
                     <td class="px-3 py-3 text-center text-sm text-gray-600">${h.sheetRow ?? '-'}</td>
-                    <td class="px-3 py-3 text-sm">${h.inactive && h.pending
-                        ? '<span class="text-gray-500">Encerrada</span><div class="text-[10px] uppercase tracking-wide text-gray-400 mt-1">item inativo</div>'
-                        : h.pending
-                        ? `<span class="text-amber-700 font-medium">Aguardando reposição</span><button type="button" data-id="${h.itemId}" class="purchase-reopen-btn block mt-1 text-xs text-blue-600 hover:text-blue-800 underline">Voltar para sugestões</button>`
-                        : `<span class="text-gray-500">Encerrada</span>${h.inactive ? '<div class="text-[10px] uppercase tracking-wide text-gray-400 mt-1">item inativo</div>' : ''}`}</td>
+                    <td class="px-3 py-3 text-sm">${purchaseHistoryStatusHtml(h)}</td>
                     ${canDelete ? `<td class="px-3 py-3 text-center"><button type="button" class="purchase-history-delete-btn text-xs text-red-600 hover:text-red-800 border border-red-200 rounded px-2 py-1 hover:bg-red-50" data-id="${h.itemId}" data-idx="${h.histIndex}" data-at="${h.atMs ?? ''}">Excluir</button></td>` : ''}
                 </tr>`).join('');
         }
@@ -4078,6 +4156,7 @@
                             mode: 'increment'
                         });
                         bumpCounter('stock_entry');
+                        registerPurchaseReceipt(itemData.code, quantityToAdd);
                     } else {
                         await addDoc(stockLocationsCollection, {
                             itemCode: storeCode(itemData.code),
@@ -4091,6 +4170,7 @@
                             mode: 'new_location'
                         });
                         bumpCounter('stock_entry');
+                        registerPurchaseReceipt(itemData.code, quantityToAdd);
                     }
                     stockEntryForm.reset();
                 } catch (error) {
@@ -4252,6 +4332,7 @@
                     const itemsBatch = writeBatch(db);
                     const stockBatch = writeBatch(stockFirestoreDb);
                     const newCodesInBatch = new Set();
+                    const importedQtyByCode = new Map(); // para baixar nas solicitações de compra em aberto
                     const existingCodes = new Set(allItemsDocs.map(doc => storeCode(doc.data().code)));
                     let skippedDuplicates = 0;
 
@@ -4290,11 +4371,13 @@
                         if (address && quantity > 0) {
                             const newLocationRef = doc(stockLocationsCollection);
                             stockBatch.set(newLocationRef, { itemCode: code, address, quantity });
+                            importedQtyByCode.set(code, (importedQtyByCode.get(code) || 0) + quantity);
                         }
                     }
                     
                     await itemsBatch.commit();
                     await stockBatch.commit();
+                    importedQtyByCode.forEach((qty, code) => registerPurchaseReceipt(code, qty));
                     const successMsg = `${json.length} linhas processadas com sucesso!`;
                     const duplicatesMsg = skippedDuplicates > 0 ? ` (${skippedDuplicates} códigos duplicados foram ignorados)` : '';
                     importFeedback.textContent = successMsg + duplicatesMsg;
@@ -5179,7 +5262,10 @@
             if (!btn || !isLoggedIn) return;
             if (!confirm('Voltar este item para a lista de sugestões? A solicitação continua registrada no histórico.')) return;
             btn.disabled = true;
-            try { await updateDoc(doc(itemsCollection, btn.dataset.id), { purchasePending: false }); }
+            try {
+                const itemDoc = allItemsDocs.find(d => d.id === btn.dataset.id);
+                await updateDoc(doc(itemsCollection, btn.dataset.id), itemDoc ? closeLatestPurchaseUpdate(itemDoc.data(), 'manual') : { purchasePending: false });
+            }
             catch (err) { alert('Não foi possível atualizar: ' + err.message); btn.disabled = false; }
         });
         document.getElementById('purchase-cancel-btn')?.addEventListener('click', () => document.getElementById('purchase-modal').classList.add('hidden'));
