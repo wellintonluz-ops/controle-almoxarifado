@@ -4636,13 +4636,22 @@
                 }
             });
             const totalQty = childRows.reduce((t, r) => t + (Number(r.data().quantity) || 0), 0);
-            const sameAddr = childRows.filter(r => parentRowsByAddr.has(canonAddr(r.data().address || ''))).length;
+            // Agrupa as linhas do filho por endereço (linhas repetidas no mesmo endereço viram uma só)
+            const groups = new Map();
+            childRows.forEach(r => {
+                const k = canonAddr(r.data().address || '');
+                if (!groups.has(k)) groups.set(k, { address: storeAddr(r.data().address || ''), rows: [], qty: 0 });
+                const g = groups.get(k); g.rows.push(r); g.qty += Number(r.data().quantity) || 0;
+            });
+            const lines = [...groups.entries()].map(([k, g]) => {
+                const dest = parentRowsByAddr.has(k) ? `somado ao ${parentCode}` : (g.qty > 0 ? `passa para ${parentCode}` : 'linha zerada, removida');
+                return `  - ${g.address || '(sem endereço)'}: ${g.qty.toLocaleString('pt-BR')}${g.rows.length > 1 ? ` (${g.rows.length} linhas repetidas)` : ''} → ${dest}`;
+            });
+            const sameAddr = [...groups.keys()].filter(k => parentRowsByAddr.has(k)).length;
             if (!confirm(
                 `Associar ${childCode} (${child.description || ''}) como filho de ${parentCode} (${parent.description || ''})?\n\n` +
-                `• ${childRows.length} registro(s) de estoque do filho, total ${totalQty.toLocaleString('pt-BR')}\n` +
-                `  - ${sameAddr} no mesmo endereço do pai: quantidade somada\n` +
-                `  - ${childRows.length - sameAddr} em outro endereço: passam a usar ${parentCode} (guardando que vieram de ${childCode})\n` +
-                `• ${childCode} é inativado e passa a ser reconhecido como ${parentCode} em pesquisas, leitor, entradas e requisições.\n\n` +
+                (groups.size ? `Estoque do ${childCode} (total ${totalQty.toLocaleString('pt-BR')}):\n${lines.join('\n')}\n\n` : `${childCode} não tem estoque.\n\n`) +
+                `${childCode} é inativado e passa a ser reconhecido como ${parentCode} em pesquisas, leitor, entradas e requisições.\n\n` +
                 `Esta ação não pode ser desfeita pelo site.`
             )) return null;
 
@@ -4660,18 +4669,24 @@
             });
             await itemsBatch.commit();
             // 2) estoque (projeto 2): soma no mesmo endereço; nos outros troca o código e guarda a origem
-            for (let i = 0; i < childRows.length; i += 400) {
+            const ops = [];
+            groups.forEach((g, k) => {
+                const target = parentRowsByAddr.get(k);
+                if (target) {
+                    if (g.qty) ops.push(b => b.update(getStockDocRef(target), { quantity: increment(g.qty) }));
+                    g.rows.forEach(r => ops.push(b => b.delete(getStockDocRef(r))));
+                } else if (g.qty > 0) {
+                    const keep = g.rows.slice().sort((a, b) => (Number(b.data().quantity) || 0) - (Number(a.data().quantity) || 0))[0];
+                    const kd = keep.data();
+                    ops.push(b => b.update(getStockDocRef(keep), { itemCode: parentCode, quantity: g.qty, address: storeAddr(kd.address || ''), originalItemCode: storeCode(kd.originalItemCode || kd.itemCode) }));
+                    g.rows.filter(r => r.id !== keep.id).forEach(r => ops.push(b => b.delete(getStockDocRef(r))));
+                } else {
+                    g.rows.forEach(r => ops.push(b => b.delete(getStockDocRef(r))));
+                }
+            });
+            for (let i = 0; i < ops.length; i += 400) {
                 const batch = writeBatch(secondaryDb);
-                childRows.slice(i, i + 400).forEach(r => {
-                    const rd = r.data();
-                    const target = parentRowsByAddr.get(canonAddr(rd.address || ''));
-                    if (target) {
-                        batch.update(getStockDocRef(target), { quantity: increment(Number(rd.quantity) || 0) });
-                        batch.delete(getStockDocRef(r));
-                    } else {
-                        batch.update(getStockDocRef(r), { itemCode: parentCode, originalItemCode: storeCode(rd.originalItemCode || rd.itemCode) });
-                    }
-                });
+                ops.slice(i, i + 400).forEach(op => op(batch));
                 await batch.commit();
             }
             logMeta('item_link_child', { parentCode, childCode, stockRows: childRows.length, quantity: totalQty, mergedSameAddress: sameAddr, by });
